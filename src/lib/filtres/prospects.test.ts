@@ -4,7 +4,7 @@ import { FILTRES_PROSPECTS, filtresProspectsDepuisUrl, filtresProspectsSchema, t
 
 const p = (x: Partial<ProspectFiltrable>): ProspectFiltrable => ({
   prenom: "Camille", nom: "Durand", poste: "CEO", entreprise: "Studio Nord", listeOrigine: "Salon",
-  statutRelation: "en_relation", etape: "premier_message", prochaineRelance: null, relationLe: "2026-10-02", dernierMessageLe: "2026-11-18", echange: "contacte", dernierEnvoiLe: "2026-11-18", ...x,
+  statutRelation: "en_relation", etape: "premier_message", prochaineRelance: null, relationLe: "2026-10-02", dernierMessageLe: "2026-11-18", echange: "contacte", dernierEnvoiLe: "2026-11-18", envoisSansReponse: 1, ...x,
 });
 const lignes = [
   p({ prenom: "Camille" }),

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { etatOutil, ficheProspect, fil, prospects, referentiels, TAILLE_PAGE, vues } from "@/server/donnees";
+import { comptesTravail, etatOutil, ficheProspect, fil, prospects, referentiels, TAILLE_PAGE, vues } from "@/server/donnees";
 import { filtresProspectsDepuisUrl } from "@/lib/filtres/prospects";
 import { EnTetePage, EtatVide, SqueletteLignes } from "@/components/interface/elements";
 import { IconeProspects } from "@/components/icones";
@@ -37,16 +37,17 @@ function premier(v: string | string[] | undefined) {
 async function Liste({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const sp = await searchParams;
   const idFiche = premier(sp.prospect);
-  // Lien direct depuis les cartes de la page Statistiques (?statut=, ?relance=dues).
+  // Lien direct depuis les cartes de la page Statistiques (?statut=, ?relance=dues, ?travail=).
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-  const filtresInitiaux = filtresProspectsDepuisUrl({ statut: premier(sp.statut), relance: premier(sp.relance) }, aujourdhui);
-  const [initial, refs, etat, fiche, conversation, listeVues] = await Promise.all([
+  const filtresInitiaux = filtresProspectsDepuisUrl({ statut: premier(sp.statut), relance: premier(sp.relance), travail: premier(sp.travail) }, aujourdhui);
+  const [initial, refs, etat, fiche, conversation, listeVues, comptes] = await Promise.all([
     prospects(filtresInitiaux),
     referentiels(),
     etatOutil(),
     idFiche ? ficheProspect(idFiche) : null,
     idFiche ? fil({ prospectId: idFiche }) : null,
     vues(),
+    comptesTravail(),
   ]);
   const etapes = Object.fromEntries(refs.etapes.map((e) => [e.code, e.libelle]));
 
@@ -60,6 +61,7 @@ async function Liste({ searchParams }: { searchParams: PageProps<"/">["searchPar
         vues={listeVues}
         vueInitiale={premier(sp.vue) ?? null}
         taillePage={TAILLE_PAGE}
+        comptesTravail={comptes}
         videSansFiltre={
           <EtatVide
             icone={<IconeProspects taille={20} />}

@@ -8,6 +8,8 @@ import { useListeFiltree } from "@/components/filtres/use-liste-filtree";
 import { FiltresProspects as PanneauFiltres } from "@/components/filtres/filtres-prospects";
 import { RechercheRepliable } from "@/components/filtres/recherche-repliable";
 import { TriProspects } from "@/components/filtres/tri-prospects";
+import { ListesTravail } from "@/components/filtres/listes-travail";
+import type { ListeTravail } from "@/lib/filtres/travail";
 import { usePublierOrdreFiches } from "@/components/ordre-fiches";
 import { FILTRES_PROSPECTS, FILTRES_PROSPECTS_VIDES, trierLocalement, type FiltresProspects } from "@/lib/filtres/prospects";
 import { actionListerProspects } from "@/app/actions";
@@ -36,6 +38,7 @@ export function ListeProspects({
   vueInitiale,
   taillePage,
   videSansFiltre,
+  comptesTravail = null,
   charger = actionListerProspects,
 }: {
   initial: { lignes: LigneProspect[]; total: number };
@@ -48,6 +51,8 @@ export function ListeProspects({
   vueInitiale: string | null;
   taillePage: number;
   videSansFiltre: ReactNode;
+  /** Nombre de prospects de chaque liste de travail (calculé au chargement de la page). */
+  comptesTravail?: Record<ListeTravail, number> | null;
   /** Source des résultats filtrés (l'action serveur ; remplaçable dans les tests). */
   charger?: typeof actionListerProspects;
 }) {
@@ -99,6 +104,7 @@ export function ListeProspects({
         videSansFiltre
       ) : (
         <>
+          <ListesTravail active={f.travail} comptes={comptesTravail} changer={(liste) => l.changer("travail", liste)} />
           <BarreVues
             vues={vues}
             active={vue}

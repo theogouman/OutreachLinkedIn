@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, TEST_DATABASE_URL, type TestDb } from "./helpers";
-import { inboxDepuis, prospectsDepuis } from "@/server/donnees";
+import { comptesTravailDepuis, inboxDepuis, prospectsDepuis } from "@/server/donnees";
+import { correspondTravail, LISTES_TRAVAIL } from "@/lib/filtres/travail";
 import { semerDemo } from "../fixtures/demo";
 import { FILTRES_INBOX, type FiltresInbox } from "@/lib/filtres/inbox";
 import { appliquerLocalement } from "@/lib/filtres/definition";
@@ -93,6 +94,38 @@ describe.skipIf(!TEST_DATABASE_URL)("filtres des prospects : navigateur et serve
     const serveur = (await prospectsDepuis(db.pool, { page: 1, tri })).lignes.map((l) => l.id);
     expect(trierLocalement(tous, tri, ordre).map((l) => l.id)).toEqual(serveur);
     expect(serveur).toHaveLength(5);
+  });
+
+  // Listes de travail, à dates fixes : a1 a écrit le 18 novembre (Paris), donc à relancer à partir du 25.
+  it.each(
+    LISTES_TRAVAIL.flatMap((liste) => ["2026-11-24", "2026-11-25", "2026-12-08"].map((jour) => [liste, jour] as const)),
+  )("liste de travail %s le %s : mêmes lignes en local et en SQL", async (liste, jour) => {
+    const tous = (await prospectsDepuis(db.pool, { page: 1 }, jour)).lignes;
+    const serveur = (await prospectsDepuis(db.pool, { page: 1, travail: liste }, jour)).lignes.map((l) => l.prenom).sort();
+    const local = tous.filter((l) => correspondTravail(l, liste, jour)).map((l) => l.prenom).sort();
+    expect(local).toEqual(serveur);
+    const comptes = await comptesTravailDepuis(db.pool, jour);
+    expect(comptes[liste]).toBe(serveur.length);
+  });
+
+  it("listes de travail : contenu attendu", async () => {
+    const noms = async (travail: (typeof LISTES_TRAVAIL)[number], jour: string) =>
+      (await prospectsDepuis(db.pool, { page: 1, travail }, jour)).lignes.map((l) => l.prenom).sort();
+    expect(await noms("a_inviter", "2026-11-25")).toEqual(["Hélène"]);
+    expect(await noms("a_contacter", "2026-11-25")).toEqual(["Léa"]);
+    expect(await noms("a_relancer", "2026-11-24")).toEqual([]);
+    expect(await noms("a_relancer", "2026-11-25")).toEqual(["Camille"]);
+    expect(await noms("en_cours", "2026-11-25")).toEqual(["Camille", "Léa", "Paul"]);
+    // Dossier fermé : plus dans aucune liste d'action ; trois envois sans réponse : plus de relance.
+    await db.pool.query("update public.prospects set etape = 'perdu' where prenom = 'Hélène'");
+    await db.pool.query("update public.prospects set envois_sans_reponse = 3 where prenom = 'Camille'");
+    try {
+      expect(await noms("a_inviter", "2026-11-25")).toEqual([]);
+      expect(await noms("a_relancer", "2026-11-25")).toEqual([]);
+    } finally {
+      await db.pool.query("update public.prospects set etape = 'aucun' where prenom = 'Hélène'");
+      await db.pool.query("update public.prospects set envois_sans_reponse = 1 where prenom = 'Camille'");
+    }
   });
 
   it("dates lues : relation (jour de Paris, lien le plus récent), dernier message", async () => {

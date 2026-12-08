@@ -18,6 +18,7 @@ import { adressePhoto } from "@/lib/photos";
 import { automatisationsDepuis } from "./automatisations/lecture";
 import { TYPES_QUOTA, type TypeQuota } from "@/lib/plafonds";
 import { termesRecherche, TRANSLATE_DE, TRANSLATE_VERS } from "@/lib/recherche";
+import { jourParis as jourParisDe, LISTES_TRAVAIL, parametresTravail, predicatTravailSql, type ListeTravail } from "@/lib/filtres/travail";
 
 /**
  * Couche d'accès aux données pour l'interface. Chaque fonction exportée vérifie
@@ -135,7 +136,7 @@ function ordreSql(tri: Tri | undefined): string {
   return `${EXPRESSIONS_TRI[t.champ]} ${sens} nulls last, nom_tri, prenom_tri, id`;
 }
 
-export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
+export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects, aujourdhui = jourParisDe()) {
   // Conditions du panneau « Filtres » (validées par Zod), toutes en ET ; même règle que
   // correspondCondition (src/lib/filtres/prospects.ts). Dates en jours de Paris (AAAA-MM-JJ).
   const r = await pool.query(
@@ -174,6 +175,7 @@ export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
               select 1 from unnest($2::text[]) as terme
                where position(terme in translate(lower(concat_ws(' ', prenom, nom, entreprise, poste)), $5, $6)) = 0
             )
+        and ($7::text is null or ${predicatTravailSql("$7::text", 8)})
       order by ${ordreSql(filtres.tri)}
       limit $3 offset $4`,
     [
@@ -183,6 +185,8 @@ export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
       (filtres.page - 1) * TAILLE_PAGE,
       TRANSLATE_DE,
       TRANSLATE_VERS,
+      filtres.travail ?? null,
+      ...parametresTravail(aujourdhui),
     ],
   );
   const lignes: LigneProspect[] = r.rows.map((x) => ({
@@ -206,6 +210,29 @@ export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
     photo: adressePhoto(x.id, x.photo_maj),
   }));
   return { lignes, total: (r.rows[0]?.total as number | undefined) ?? 0 };
+}
+
+/** Nombre de prospects dans chaque liste de travail (pastilles de la page Prospects). */
+export async function comptesTravailDepuis(pool: Pool, aujourdhui = jourParisDe()): Promise<Record<ListeTravail, number>> {
+  const r = await pool.query(
+    `with base as (
+       select statut_relation, etape, echange, envois_sans_reponse,
+              to_char(dernier_envoi_le at time zone 'Europe/Paris', 'YYYY-MM-DD') as envoi_le
+         from public.prospects
+     )
+     select l.liste, count(b.*) filter (where ${predicatTravailSql("l.liste", 1)})::int as n
+       from unnest($5::text[]) as l(liste) cross join base b
+      group by l.liste`,
+    [...parametresTravail(aujourdhui), [...LISTES_TRAVAIL]],
+  );
+  const comptes = Object.fromEntries(LISTES_TRAVAIL.map((l) => [l, 0])) as Record<ListeTravail, number>;
+  for (const x of r.rows) comptes[x.liste as ListeTravail] = x.n;
+  return comptes;
+}
+
+export async function comptesTravail() {
+  await exigerUtilisateur();
+  return comptesTravailDepuis(poolServeur());
 }
 
 export async function prospects(filtres: FiltresProspects) {

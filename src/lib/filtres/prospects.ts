@@ -2,6 +2,7 @@ import { z } from "zod";
 import { correspond, normaliser } from "@/lib/recherche";
 import type { DefinitionFiltre } from "./definition";
 import { ETATS_ECHANGE } from "@/lib/echange";
+import { correspondTravail, jourParis, LISTES_TRAVAIL } from "./travail";
 
 /*
  * Filtres de la liste des prospects (validés côté serveur, partagés avec le navigateur) :
@@ -9,6 +10,7 @@ import { ETATS_ECHANGE } from "@/lib/echange";
  *   - Relation, Échange, Étape, Liste : « est l'un de » / « n'est aucun de » une ou plusieurs valeurs ;
  *   - dates (relance prévue, entrée en relation, dernier message, dernier envoi) : du … au …, bornes incluses,
  *     jours de Paris au format AAAA-MM-JJ ; une seule borne = avant le / à partir du.
+ * Plus une liste de travail (`travail`, src/lib/filtres/travail.ts), cumulable avec le reste.
  * Même règle en local (`correspondCondition`) et en SQL (`prospectsDepuis`), vérifiée par
  * tests/db/filtres.test.ts.
  */
@@ -52,6 +54,7 @@ export const TRI_DEFAUT: Tri = { champ: "nom", sens: "asc" };
 
 export const filtresProspectsSchema = z.object({
   conditions: z.array(conditionSchema).max(20).optional(),
+  travail: z.enum(LISTES_TRAVAIL).optional(),
   tri: triSchema.optional(),
   recherche: z.string().max(100).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -73,6 +76,8 @@ export interface ProspectFiltrable {
   /** Axe « Échange » (déduit par la base) et dernier message envoyé (jour de Paris). */
   echange: string;
   dernierEnvoiLe: string | null;
+  /** Messages envoyés depuis la dernière réponse (premier message et relances). */
+  envoisSansReponse: number;
 }
 
 /** Ce que le tri local lit d'une ligne (en plus des champs filtrables). */
@@ -152,6 +157,12 @@ export const FILTRES_PROSPECTS: readonly Def[] = [
     type: "choix",
     correspond: (p, v: Condition[]) => v.every((c) => correspondCondition(p, c)),
   },
+  {
+    cle: "travail",
+    libelle: "Liste de travail",
+    type: "choix",
+    correspond: (p, v: (typeof LISTES_TRAVAIL)[number]) => correspondTravail(p, v, jourParis()),
+  },
 ];
 
 export const FILTRES_PROSPECTS_VIDES: FiltresProspects = { page: 1 };
@@ -159,13 +170,14 @@ export const FILTRES_PROSPECTS_VIDES: FiltresProspects = { page: 1 };
 /**
  * Lien direct vers la liste déjà filtrée (cartes d'indicateurs de la page Statistiques) :
  * `?statut=<statut de relation>`, `?relance=dues` (relance aujourd'hui ou en retard, `aujourdhui`
- * au format AAAA-MM-JJ, heure de Paris). Valeur inconnue : ignorée.
+ * au format AAAA-MM-JJ, heure de Paris), `?travail=<liste de travail>`. Valeur inconnue : ignorée.
  */
-export function filtresProspectsDepuisUrl(p: { statut?: string; relance?: string }, aujourdhui: string): FiltresProspects {
+export function filtresProspectsDepuisUrl(p: { statut?: string; relance?: string; travail?: string }, aujourdhui: string): FiltresProspects {
   const statut = z.enum(STATUTS_RELATION).safeParse(p.statut);
+  const travail = z.enum(LISTES_TRAVAIL).safeParse(p.travail);
   const conditions: Condition[] = [
     ...(statut.success ? [{ champ: "statut" as const, op: "est" as const, valeurs: [statut.data] }] : []),
     ...(p.relance === "dues" ? [{ champ: "relance" as const, au: aujourdhui }] : []),
   ];
-  return { page: 1, ...(conditions.length ? { conditions } : {}) };
+  return { page: 1, ...(conditions.length ? { conditions } : {}), ...(travail.success ? { travail: travail.data } : {}) };
 }
