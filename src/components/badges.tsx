@@ -1,4 +1,5 @@
 import { LIBELLES_STATUT, type StatutRelation } from "@/lib/statut-relation";
+import { AIDES_ECHANGE, CLASSES_ECHANGE, estEtatEchange, LIBELLES_ECHANGE } from "@/lib/echange";
 
 /* Toujours un libellé en plus de la couleur (ai-design-skills, inventaire besoin 5). */
 const STATUT: Record<StatutRelation, { fond: string; point: string }> = {
@@ -14,6 +15,16 @@ export function BadgeStatut({ statut }: { statut: string }) {
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 caption-4 whitespace-nowrap ring-1 ring-inset ${STATUT[s].fond}`}>
       <span className={`size-1.5 rounded-full ${STATUT[s].point}`} aria-hidden />
       {LIBELLES_STATUT[s]}
+    </span>
+  );
+}
+
+/** Échange (déduit des messages) ; l'explication au survol. */
+export function BadgeEchange({ echange }: { echange: string }) {
+  const e = estEtatEchange(echange) ? echange : "aucun";
+  return (
+    <span title={AIDES_ECHANGE[e]} className={`inline-flex items-center rounded-full px-2 py-0.5 caption-4 whitespace-nowrap ${CLASSES_ECHANGE[e]}`}>
+      {LIBELLES_ECHANGE[e]}
     </span>
   );
 }

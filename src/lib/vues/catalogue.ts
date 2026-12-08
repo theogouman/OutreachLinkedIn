@@ -40,17 +40,17 @@ export const MISES_EN_PAGE: Record<
   table: {
     libelle: "Table",
     description: "Une ligne par prospect, une colonne par propriété, triable",
-    defaut: { proprietes: ["entreprise", "relation", "etape", "relance", "liste"] },
+    defaut: { proprietes: ["entreprise", "relation", "echange", "etape", "relance", "liste"] },
   },
   galerie: {
     libelle: "Galerie",
     description: "Une carte compacte par prospect, propriétés modifiables sur place",
-    defaut: { proprietes: ["entreprise", "relation", "etape", "liste"] },
+    defaut: { proprietes: ["entreprise", "relation", "echange", "etape", "liste"] },
   },
   kanban: {
     libelle: "Kanban",
     description: "Une colonne par étape ; glisser une carte change son étape",
-    defaut: { proprietes: ["entreprise", "relation", "relance"] },
+    defaut: { proprietes: ["entreprise", "relation", "echange", "relance"] },
     // L'étape fait les colonnes.
     sansProprietes: ["etape"],
   },

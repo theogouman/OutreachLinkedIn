@@ -100,6 +100,10 @@ export interface LigneProspect {
   /** Entrée en relation (lien LinkedIn le plus récent) et dernier message, jours de Paris (AAAA-MM-JJ). */
   relationLe: string | null;
   dernierMessageLe: string | null;
+  /** Axe « Échange » (src/lib/echange.ts), dernier envoi (jour de Paris), envois depuis la dernière réponse. */
+  echange: string;
+  dernierEnvoiLe: string | null;
+  envoisSansReponse: number;
   /** Ajout dans l'outil, UTC « AAAA-MM-JJTHH:MM:SS.ffffff » (tri). */
   ajouteLe: string;
   identifie: boolean;
@@ -142,13 +146,14 @@ export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
                   and (l.url_normalisee = p.url_normalisee or (p.provider_id is not null and l.provider_id = p.provider_id))) as relation_le,
               (select to_char(max(c.dernier_message_at) at time zone 'Europe/Paris', 'YYYY-MM-DD') from public.conversations c
                 where c.prospect_id = p.id) as message_le,
+              to_char(p.dernier_envoi_le at time zone 'Europe/Paris', 'YYYY-MM-DD') as envoi_le,
               to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as ajoute_le,
               translate(lower(coalesce(p.nom, '')), $5, $6) collate "C" as nom_tri,
               translate(lower(coalesce(p.prenom, '')), $5, $6) collate "C" as prenom_tri
          from public.prospects p
      )
      select id, prenom, nom, poste, entreprise, linkedin_url, liste_origine, statut_relation, etape,
-            relance_le as prochaine_relance, relation_le, message_le, ajoute_le, provider_id is not null as identifie,
+            relance_le as prochaine_relance, relation_le, message_le, envoi_le, echange, envois_sans_reponse, ajoute_le, provider_id is not null as identifie,
             photo_maj, count(*) over ()::int as total
        from base
       where not exists (
@@ -156,10 +161,11 @@ export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
                where not (
                  case c->>'champ'
                    when 'statut' then (statut_relation::text = any(array(select jsonb_array_elements_text(c->'valeurs')))) = (c->>'op' = 'est')
+                   when 'echange' then (echange = any(array(select jsonb_array_elements_text(c->'valeurs')))) = (c->>'op' = 'est')
                    when 'etape' then (etape = any(array(select jsonb_array_elements_text(c->'valeurs')))) = (c->>'op' = 'est')
                    when 'liste' then coalesce(liste_origine = any(array(select jsonb_array_elements_text(c->'valeurs'))), false) = (c->>'op' = 'est')
                    else coalesce(
-                     (case c->>'champ' when 'relance' then relance_le when 'relation' then relation_le else message_le end)
+                     (case c->>'champ' when 'relance' then relance_le when 'relation' then relation_le when 'envoi' then envoi_le else message_le end)
                        between coalesce(c->>'du', '0000-01-01') and coalesce(c->>'au', '9999-12-31'),
                      false)
                  end)
@@ -192,6 +198,9 @@ export async function prospectsDepuis(pool: Pool, filtres: FiltresProspects) {
     prochaineRelance: x.prochaine_relance,
     relationLe: x.relation_le,
     dernierMessageLe: x.message_le,
+    echange: x.echange,
+    dernierEnvoiLe: x.envoi_le,
+    envoisSansReponse: x.envois_sans_reponse,
     ajouteLe: x.ajoute_le,
     identifie: x.identifie,
     photo: adressePhoto(x.id, x.photo_maj),
@@ -269,6 +278,7 @@ export async function ficheProspectDepuis(pool: Pool, id: unknown, maintenant = 
   if (!parse.success) return null;
   const p = await pool.query(
     `select id, prenom, nom, poste, entreprise, linkedin_url, liste_origine, statut_relation, etape, notes, details, photo_maj,
+            echange, envois_sans_reponse, to_char(dernier_envoi_le at time zone 'Europe/Paris', 'YYYY-MM-DD') as envoi_le,
             to_char(prochaine_relance, 'YYYY-MM-DD') as prochaine_relance, provider_id is not null as identifie,
             exists (select 1 from public.taches t where t.prospect_id = prospects.id and t.type_action = 'invitation'
                      and t.statut in ('en_attente', 'en_cours', 'incertaine')) as invitation_en_file,
@@ -322,6 +332,9 @@ export async function ficheProspectDepuis(pool: Pool, id: unknown, maintenant = 
     statutRelation: x.statut_relation,
     etape: x.etape,
     prochaineRelance: x.prochaine_relance,
+    echange: x.echange,
+    dernierEnvoiLe: x.envoi_le,
+    envoisSansReponse: x.envois_sans_reponse,
     identifie: x.identifie,
     photo: adressePhoto(x.id, x.photo_maj),
     notes: x.notes,

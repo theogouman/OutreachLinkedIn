@@ -1,19 +1,20 @@
 import { z } from "zod";
 import { correspond, normaliser } from "@/lib/recherche";
 import type { DefinitionFiltre } from "./definition";
+import { ETATS_ECHANGE } from "@/lib/echange";
 
 /*
  * Filtres de la liste des prospects (validés côté serveur, partagés avec le navigateur) :
  * une recherche et des conditions, toutes en ET (panneau « Filtres », ReUI) :
- *   - Relation, Étape, Liste : « est l'un de » / « n'est aucun de » une ou plusieurs valeurs ;
- *   - dates (relance prévue, entrée en relation, dernier message) : du … au …, bornes incluses,
+ *   - Relation, Échange, Étape, Liste : « est l'un de » / « n'est aucun de » une ou plusieurs valeurs ;
+ *   - dates (relance prévue, entrée en relation, dernier message, dernier envoi) : du … au …, bornes incluses,
  *     jours de Paris au format AAAA-MM-JJ ; une seule borne = avant le / à partir du.
  * Même règle en local (`correspondCondition`) et en SQL (`prospectsDepuis`), vérifiée par
  * tests/db/filtres.test.ts.
  */
 
 export const STATUTS_RELATION = ["en_relation", "en_attente", "invitation_recue", "a_inviter"] as const;
-export const CHAMPS_DATE = ["relance", "relation", "message"] as const;
+export const CHAMPS_DATE = ["relance", "relation", "message", "envoi"] as const;
 export type ChampDate = (typeof CHAMPS_DATE)[number];
 
 const operateurChoix = z.enum(["est", "nest_pas"]);
@@ -27,11 +28,13 @@ const conditionDate = (champ: ChampDate) =>
 
 export const conditionSchema = z.union([
   z.object({ champ: z.literal("statut"), op: operateurChoix, valeurs: z.array(z.enum(STATUTS_RELATION)).min(1).max(4) }),
+  z.object({ champ: z.literal("echange"), op: operateurChoix, valeurs: z.array(z.enum(ETATS_ECHANGE)).min(1).max(5) }),
   z.object({ champ: z.literal("etape"), op: operateurChoix, valeurs }),
   z.object({ champ: z.literal("liste"), op: operateurChoix, valeurs }),
   conditionDate("relance"),
   conditionDate("relation"),
   conditionDate("message"),
+  conditionDate("envoi"),
 ]);
 export type Condition = z.infer<typeof conditionSchema>;
 
@@ -67,6 +70,9 @@ export interface ProspectFiltrable {
   prochaineRelance: string | null;
   relationLe: string | null;
   dernierMessageLe: string | null;
+  /** Axe « Échange » (déduit par la base) et dernier message envoyé (jour de Paris). */
+  echange: string;
+  dernierEnvoiLe: string | null;
 }
 
 /** Ce que le tri local lit d'une ligne (en plus des champs filtrables). */
@@ -122,13 +128,13 @@ export function trierLocalement<L extends ProspectTriable>(lignes: L[], tri: Tri
 }
 
 function dateDe(p: ProspectFiltrable, champ: ChampDate) {
-  return champ === "relance" ? p.prochaineRelance : champ === "relation" ? p.relationLe : p.dernierMessageLe;
+  return champ === "relance" ? p.prochaineRelance : champ === "relation" ? p.relationLe : champ === "envoi" ? p.dernierEnvoiLe : p.dernierMessageLe;
 }
 
 /** Une condition, comme en SQL : « n'est aucun de » garde les valeurs vides ; une date vide ne passe jamais. */
 export function correspondCondition(p: ProspectFiltrable, c: Condition): boolean {
-  if (c.champ === "statut" || c.champ === "etape" || c.champ === "liste") {
-    const v = c.champ === "statut" ? p.statutRelation : c.champ === "etape" ? p.etape : p.listeOrigine;
+  if (c.champ === "statut" || c.champ === "echange" || c.champ === "etape" || c.champ === "liste") {
+    const v = c.champ === "statut" ? p.statutRelation : c.champ === "echange" ? p.echange : c.champ === "etape" ? p.etape : p.listeOrigine;
     const dedans = v !== null && (c.valeurs as string[]).includes(v);
     return c.op === "est" ? dedans : !dedans;
   }

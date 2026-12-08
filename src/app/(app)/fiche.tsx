@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Modale, useModale, type Apercu } from "@/components/interface/modale";
 import { SectionsGlissantes } from "@/components/interface/sections-glissantes";
 import { IconeFermer, IconeLienExterne } from "@/components/icones";
-import { BadgeStatut } from "@/components/badges";
+import { BadgeEchange, BadgeStatut } from "@/components/badges";
 import { ChoixEtape } from "@/components/vues/proprietes";
 import { PersonnesAssociees } from "./personnes-associees";
 import { TexteAnime } from "@/components/interface/texte-anime";
@@ -265,6 +265,10 @@ function CorpsFiche({
                         d: <BadgeStatut statut={fiche.statutRelation} />,
                       },
                       {
+                        t: "Échange",
+                        d: <DetailEchange echange={fiche.echange} dernierEnvoiLe={fiche.dernierEnvoiLe} envois={fiche.envoisSansReponse} />,
+                      },
+                      {
                         t: "Étape",
                         d: <ChoixEtape key={`${fiche.id}:${fiche.etape}`} prospectId={fiche.id} nom={nom} etape={fiche.etape} etapes={fiche.etapes} />,
                       },
@@ -284,7 +288,7 @@ function CorpsFiche({
                     ].map((x, i) => (
                       <div
                         key={x.t}
-                        className={`flex min-w-0 flex-col gap-1.5 bg-carte px-4 py-3 ${i === 0 || i === 5 ? "col-span-2 sm:col-span-1" : ""}`}
+                        className={`flex min-w-0 flex-col gap-1.5 bg-carte px-4 py-3 ${i === 6 ? "col-span-2 sm:col-span-3" : ""}`}
                       >
                         <dt className="caption-4 text-encre-3">{x.t}</dt>
                         <dd className="flex min-h-6 items-center body-6 text-encre">
@@ -569,6 +573,22 @@ function EnTeteFiche({
         </div>
       </div>
     </header>
+  );
+}
+
+const fmtEnvoi = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Paris" });
+
+/** Échange : pastille, puis date du dernier envoi et relances restées sans réponse. */
+function DetailEchange({ echange, dernierEnvoiLe, envois }: { echange: string; dernierEnvoiLe: string | null; envois: number }) {
+  const detail = [
+    dernierEnvoiLe ? `Dernier envoi le ${fmtEnvoi.format(new Date(`${dernierEnvoiLe}T12:00:00Z`))}` : null,
+    echange === "contacte" || echange === "en_discussion" ? (envois > 1 ? `${envois - 1} relance${envois > 2 ? "s" : ""}` : null) : null,
+  ].filter(Boolean);
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <BadgeEchange echange={echange} />
+      {detail.length > 0 && <span className="caption-5 text-encre-3">{detail.join(" · ")}</span>}
+    </span>
   );
 }
 

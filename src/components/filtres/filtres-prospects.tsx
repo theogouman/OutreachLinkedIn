@@ -15,6 +15,8 @@ import type { FilterField, FilterOperator, FilterQuery } from "@/components/reui
 import { Button } from "@/components/ui/button";
 import { IconeFiltreDate, IconeFiltreEtape, IconeFiltreListe, IconeFiltreRelation, IconeFiltresListe } from "@/components/icones-pages";
 import { LIBELLES_STATUT } from "@/lib/statut-relation";
+import { LIBELLES_ECHANGE } from "@/lib/echange";
+import { IconeMessage } from "@/components/icones";
 import type { Condition } from "@/lib/filtres/prospects";
 import {
   CHAMP_DATES,
@@ -67,6 +69,15 @@ export function FiltresProspects({
         options: Object.entries(LIBELLES_STATUT).map(([value, label]) => ({ value, label })),
       },
       {
+        id: "echange",
+        label: "Échange",
+        icon: <IconeMessage taille={16} />,
+        type: "select",
+        operators: CHOIX,
+        defaultOperator: OP_EST,
+        options: Object.entries(LIBELLES_ECHANGE).map(([value, label]) => ({ value, label })),
+      },
+      {
         id: "etape",
         label: "Étape",
         icon: icone(IconeFiltreEtape),
@@ -95,6 +106,7 @@ export function FiltresProspects({
           { id: "relance", label: "Relance prévue" },
           { id: "relation", label: "Entrée en relation" },
           { id: "message", label: "Dernier message" },
+          { id: "envoi", label: "Dernier envoi" },
         ].map((f) => ({
           ...f,
           icon: icone(IconeFiltreDate),

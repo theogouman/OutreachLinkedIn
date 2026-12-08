@@ -4,17 +4,23 @@ import { FILTRES_PROSPECTS, filtresProspectsDepuisUrl, filtresProspectsSchema, t
 
 const p = (x: Partial<ProspectFiltrable>): ProspectFiltrable => ({
   prenom: "Camille", nom: "Durand", poste: "CEO", entreprise: "Studio Nord", listeOrigine: "Salon",
-  statutRelation: "en_relation", etape: "premier_message", prochaineRelance: null, relationLe: "2026-10-02", dernierMessageLe: "2026-11-18", ...x,
+  statutRelation: "en_relation", etape: "premier_message", prochaineRelance: null, relationLe: "2026-10-02", dernierMessageLe: "2026-11-18", echange: "contacte", dernierEnvoiLe: "2026-11-18", ...x,
 });
 const lignes = [
   p({ prenom: "Camille" }),
-  p({ prenom: "Hugo", nom: "Martin", statutRelation: "en_attente", etape: "invitation_envoyee", prochaineRelance: "2026-11-10", relationLe: null, dernierMessageLe: null }),
-  p({ prenom: "Léa", nom: "Bernard", listeOrigine: null, prochaineRelance: "2026-11-20", relationLe: "2026-11-15", dernierMessageLe: "2026-11-01" }),
+  p({ prenom: "Hugo", nom: "Martin", statutRelation: "en_attente", etape: "invitation_envoyee", prochaineRelance: "2026-11-10", relationLe: null, dernierMessageLe: null, echange: "aucun", dernierEnvoiLe: null }),
+  p({ prenom: "Léa", nom: "Bernard", listeOrigine: null, prochaineRelance: "2026-11-20", relationLe: "2026-11-15", dernierMessageLe: "2026-11-01", echange: "a_repondre", dernierEnvoiLe: "2026-10-20" }),
 ];
 const noms = (r: ProspectFiltrable[]) => r.map((x) => x.prenom);
 const avec = (...conditions: Condition[]) => noms(appliquerLocalement(lignes, { page: 1, conditions }, FILTRES_PROSPECTS));
 
 describe("filtres des prospects (règles locales)", () => {
+  it("Échange : est / n'est pas ; dernier envoi par période", () => {
+    expect(avec({ champ: "echange", op: "est", valeurs: ["aucun", "a_repondre"] })).toEqual(["Hugo", "Léa"]);
+    expect(avec({ champ: "echange", op: "nest_pas", valeurs: ["aucun"] })).toEqual(["Camille", "Léa"]);
+    expect(avec({ champ: "envoi", au: "2026-11-01" })).toEqual(["Léa"]);
+    expect(filtresProspectsSchema.safeParse({ conditions: [{ champ: "echange", op: "est", valeurs: ["pirate"] }] }).success).toBe(false);
+  });
   it("sans filtre, tout passe ; une valeur vide ne filtre pas", () => {
     expect(noms(appliquerLocalement(lignes, { page: 1 }, FILTRES_PROSPECTS))).toEqual(["Camille", "Hugo", "Léa"]);
     expect(noms(appliquerLocalement(lignes, { page: 1, conditions: [], recherche: "  " }, FILTRES_PROSPECTS))).toHaveLength(3);

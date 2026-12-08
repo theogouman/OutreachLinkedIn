@@ -7,7 +7,7 @@ import { conditionSchema, CHAMPS_DATE, type Condition } from "./prospects";
  * invalide est ignorée tant qu'elle n'est pas finie.
  */
 
-/** Opérateurs proposés pour Relation, Étape et Liste (plusieurs valeurs). */
+/** Opérateurs proposés pour Relation, Échange, Étape et Liste (plusieurs valeurs). */
 export const OP_EST = "is_any_of";
 export const OP_NEST_PAS = "is_none_of";
 /** Opérateur des dates : une période (du … au …, une seule borne possible). */
@@ -45,7 +45,7 @@ export function conditionsDepuisRequete(requete: GroupeFiltre): Condition[] {
   for (const r of regles(requete)) {
     let brute: unknown = null;
     const [champ, sous] = r.path;
-    if ((champ === "statut" || champ === "etape" || champ === "liste") && (r.operator === OP_EST || r.operator === OP_NEST_PAS)) {
+    if ((champ === "statut" || champ === "echange" || champ === "etape" || champ === "liste") && (r.operator === OP_EST || r.operator === OP_NEST_PAS)) {
       const est = (r.operator === OP_EST) !== !!r.negated;
       brute = { champ, op: est ? "est" : "nest_pas", valeurs: Array.isArray(r.value) ? r.value : [] };
     } else if (champ === CHAMP_DATES && r.operator === OP_PERIODE && (CHAMPS_DATE as readonly string[]).includes(sous ?? "")) {
@@ -66,7 +66,7 @@ export function requeteDepuisConditions(conditions: Condition[] = []): GroupeFil
     type: "group",
     combinator: "and",
     rules: conditions.map((c, i) =>
-      c.champ === "statut" || c.champ === "etape" || c.champ === "liste"
+      c.champ === "statut" || c.champ === "echange" || c.champ === "etape" || c.champ === "liste"
         ? { id: `r${i}`, type: "rule", path: [c.champ], operator: c.op === "est" ? OP_EST : OP_NEST_PAS, value: [...c.valeurs] }
         : { id: `r${i}`, type: "rule", path: [CHAMP_DATES, c.champ], operator: OP_PERIODE, value: { du: c.du, au: c.au } },
     ),

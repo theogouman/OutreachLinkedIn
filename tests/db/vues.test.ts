@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)("vues enregistrées et propriétés modifiab
       id,
       nom: "Pipeline",
       type: "kanban",
-      options: { proprietes: ["entreprise", "relation", "relance"] },
+      options: { proprietes: ["entreprise", "relation", "echange", "relance"] },
     });
     await expect(db.pool.query("insert into public.vues (liste, nom, type) values ('prospects', 'x', 'calendrier')")).rejects.toThrow(/vues_type_check/);
     await supprimerVue(db.pool, id);
@@ -78,7 +78,7 @@ describe.skipIf(!TEST_DATABASE_URL)("vues enregistrées et propriétés modifiab
   it("réglages abîmés en base : remplacés par ceux par défaut à la lecture", async () => {
     await db.pool.query("update public.vues set options = '{\"proprietes\": [\"inconnue\"]}' where nom = 'Galerie'");
     const g = (await vuesDepuis(db.pool)).find((x) => x.nom === "Galerie");
-    expect(g?.options.proprietes).toEqual(["entreprise", "relation", "etape", "liste"]);
+    expect(g?.options.proprietes).toEqual(["entreprise", "relation", "echange", "etape", "liste"]);
   });
 
   it("liste d'origine modifiable parmi les listes existantes ; relation refusée", async () => {

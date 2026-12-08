@@ -8,7 +8,8 @@
  */
 
 import { useState, useTransition } from "react";
-import { BadgeEtape, BadgeStatut } from "@/components/badges";
+import { BadgeEchange, BadgeEtape, BadgeStatut } from "@/components/badges";
+import { estEtatEchange, LIBELLES_ECHANGE } from "@/lib/echange";
 import { useRetour } from "@/components/interface/toasts";
 import { actionModifierPropriete } from "@/app/actions";
 import { PROPRIETES_PROSPECTS, type ClePropriete } from "@/lib/proprietes/prospects";
@@ -38,6 +39,8 @@ export function valeurPropriete(cle: ClePropriete, p: LigneProspect, ctx: Contex
       return p.poste;
     case "relation":
       return p.statutRelation;
+    case "echange":
+      return estEtatEchange(p.echange) ? LIBELLES_ECHANGE[p.echange] : p.echange;
     case "etape":
       return ctx.etapes[p.etape] ?? p.etape;
     case "relance":
@@ -56,6 +59,8 @@ export function ValeurPropriete({ cle, prospect, ctx }: { cle: ClePropriete; pro
     }
     case "relation":
       return <BadgeStatut statut={prospect.statutRelation} />;
+    case "echange":
+      return <BadgeEchange echange={prospect.echange} />;
     case "etape":
       return (
         <ChoixEtape

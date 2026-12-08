@@ -47,6 +47,11 @@ describe.skipIf(!TEST_DATABASE_URL)("filtres des prospects : navigateur et serve
          ('c1', $1, '2026-11-18T09:00:00Z'), ('c2', $1, '2026-11-02T09:00:00Z'), ('c3', $2, '2026-11-01T09:00:00Z')`,
       [ids.a1, ids.a5],
     );
+    // Échange : a1 contactée (envoi le 18 à Paris), a5 conversation non lue (à vérifier), les autres sans échange.
+    await db.pool.query(
+      `insert into public.messages (conversation_id, unipile_message_id, sens, texte, envoye_at)
+       select id, 'm1', 'sortant', 'Bonjour', '2026-11-17T23:30:00Z' from public.conversations where unipile_chat_id = 'c1'`,
+    );
   });
   afterAll(async () => db?.drop());
 
@@ -66,6 +71,11 @@ describe.skipIf(!TEST_DATABASE_URL)("filtres des prospects : navigateur et serve
     [{ champ: "message", au: "2026-11-01" }],
     [{ champ: "statut", op: "est", valeurs: ["en_relation"] }, { champ: "liste", op: "est", valeurs: ["Webinaire"] }],
     [{ champ: "relance", au: "2026-12-31" }, { champ: "statut", op: "est", valeurs: ["en_attente"] }],
+    [{ champ: "echange", op: "est", valeurs: ["aucun"] }],
+    [{ champ: "echange", op: "nest_pas", valeurs: ["aucun", "a_verifier"] }],
+    [{ champ: "statut", op: "est", valeurs: ["en_relation"] }, { champ: "echange", op: "est", valeurs: ["aucun"] }],
+    [{ champ: "envoi", du: "2026-11-18" }],
+    [{ champ: "envoi", au: "2026-11-17" }],
   ];
   const recherches = [undefined, "helene", "b"];
 
@@ -91,6 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)("filtres des prospects : navigateur et serve
     expect([de("Camille").relationLe, de("Camille").dernierMessageLe]).toEqual(["2026-11-01", "2026-11-18"]);
     expect([de("Léa").relationLe, de("Léa").dernierMessageLe]).toEqual(["2026-11-15", null]);
     expect([de("Hugo").relationLe, de("Paul").dernierMessageLe]).toEqual([null, "2026-11-01"]);
+    expect([de("Camille").echange, de("Camille").dernierEnvoiLe, de("Paul").echange, de("Léa").echange]).toEqual(["contacte", "2026-11-18", "a_verifier", "aucun"]);
   });
 });
 

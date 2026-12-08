@@ -188,6 +188,7 @@ const LARGEURS: Record<ClePropriete, string> = {
   entreprise: "minmax(140px, 1.2fr)",
   poste: "minmax(140px, 1.2fr)",
   relation: "150px",
+  echange: "175px",
   etape: "150px",
   relance: "110px",
   liste: "minmax(130px, 1fr)",
