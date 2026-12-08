@@ -2,7 +2,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asUser, createTestDb, TEST_DATABASE_URL, type TestDb } from "./helpers";
 import { creerVue, majOptionsVue, renommerVue, supprimerVue, vuesDepuis } from "@/server/vues";
 import { EnvoiRefuse, modifierPropriete } from "@/server/mutations";
-import { synchroniserEtapes } from "@/server/etapes";
 
 const AUTORISE = "theo@example.com";
 
@@ -102,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)("vues enregistrées et propriétés modifiab
 
   it("étape modifiable à la main : étape connue seulement, journal « manuel », sans doublon ; synchro sans recul", async () => {
     const a = (
-      await db.pool.query("insert into public.prospects (linkedin_url, url_normalisee, etape) values ('e', 'linkedin.com/in/e', 'repondu') returning id")
+      await db.pool.query("insert into public.prospects (linkedin_url, url_normalisee, etape) values ('e', 'linkedin.com/in/e', 'qualifie') returning id")
     ).rows[0].id as string;
     const etape = async () => (await db.pool.query("select etape from public.prospects where id = $1", [a])).rows[0].etape;
     const journal = async () =>
@@ -110,18 +109,10 @@ describe.skipIf(!TEST_DATABASE_URL)("vues enregistrées et propriétés modifiab
 
     await modifierPropriete(db.pool, { prospectId: a, cle: "etape", valeur: "gagne" });
     expect(await etape()).toBe("gagne");
-    expect(await journal()).toEqual([{ de: "repondu", vers: "gagne", cause: "manuel" }]);
+    expect(await journal()).toEqual([{ de: "qualifie", vers: "gagne", cause: "manuel" }]);
     // Même étape : rien n'est noté.
     await modifierPropriete(db.pool, { prospectId: a, cle: "etape", valeur: "gagne" });
     expect(await journal()).toHaveLength(1);
-    // Étape terminale posée à la main : la synchronisation ne la touche plus.
-    const c = await db.pool.connect();
-    try {
-      await synchroniserEtapes(c, [a], "synchro");
-    } finally {
-      c.release();
-    }
-    expect(await etape()).toBe("gagne");
 
     await expect(modifierPropriete(db.pool, { prospectId: a, cle: "etape", valeur: "inventee" })).rejects.toThrow(EnvoiRefuse);
     await expect(modifierPropriete(db.pool, { prospectId: a, cle: "etape", valeur: "x".repeat(200) })).rejects.toThrow();

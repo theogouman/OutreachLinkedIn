@@ -1,7 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { synchroniserEtapes } from "@/server/etapes";
 
 /*
  * Conversations LinkedIn reçues d'Unipile (webhooks message.*). Rattachement au prospect par son
@@ -27,7 +26,6 @@ export const messageUnipileSchema = z
 export type MessageUnipile = z.infer<typeof messageUnipileSchema>;
 
 /** Étapes qu'une réponse du prospect fait passer à « Répondu ». */
-const AVANT_REPONSE = ["a_contacter", "invitation_envoyee", "connecte", "premier_message", "relance_1", "relance_2"];
 
 export function texteMessage(m: MessageUnipile): string | null {
   if (m.is_event || m.is_hidden || m.is_deleted) return null;
@@ -102,24 +100,11 @@ export async function enregistrerMessageRecu(c: PoolClient, m: MessageUnipile, i
       where id = $1`,
     [conv.id, quand, !m.is_sender],
   );
-  // Message écrit depuis LinkedIn (téléphone, navigateur) : même effet qu'un envoi depuis l'outil.
-  if (m.is_sender && conv.prospect_id) await synchroniserEtapes(c, [conv.prospect_id], "message_envoye");
   if (!m.is_sender && conv.prospect_id) {
     await c.query("insert into public.actions (prospect_id, type, sortante, resultat, created_at) values ($1, 'reponse', false, 'succes', $2)", [
       conv.prospect_id,
       quand,
     ]);
-    const maj = await c.query(
-      "update public.prospects set etape = 'repondu', updated_at = now() where id = $1 and etape = any($2) returning id",
-      [conv.prospect_id, AVANT_REPONSE],
-    );
-    if (maj.rowCount) {
-      await c.query(
-        `insert into public.actions (prospect_id, type, sortante, resultat, details, created_at)
-         values ($1, 'changement_etape', false, 'succes', '{"vers": "repondu", "cause": "reponse"}', $2)`,
-        [conv.prospect_id, quand],
-      );
-    }
   }
   return { enregistre: true, conversationId: conv.id };
 }

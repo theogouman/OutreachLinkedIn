@@ -156,6 +156,9 @@ async function journal(
   );
 }
 
+/** Le jeu décrit l'avancement de prospection ; seul le pipeline (manuel) est une étape en base. */
+const pipelineDe = (avancement: string) => (["qualifie", "rdv_fixe", "gagne", "perdu", "pas_interesse"].includes(avancement) ? avancement : "aucun");
+
 export async function semerDemo(pool: Pool, maintenant = new Date()) {
   const c = await pool.connect();
   try {
@@ -183,7 +186,7 @@ export async function semerDemo(pool: Pool, maintenant = new Date()) {
           p.entreprise,
           p.liste,
           p.statut,
-          p.etape,
+          pipelineDe(p.etape),
           p.relance === undefined ? null : date(p.relance),
           jour(-21 + (i % 5)),
         ],
@@ -208,12 +211,11 @@ export async function semerDemo(pool: Pool, maintenant = new Date()) {
       }
       if (p.statut === "en_relation") {
         await journal(c, pid, "acceptation", jour(-12 + (i % 3)));
-        await journal(c, pid, "changement_etape", jour(-12 + (i % 3)), { details: { vers: "connecte", cause: "acceptation" } });
         if (!["connecte", "perdu"].includes(p.etape)) await journal(c, pid, "message", jour(-9 + (i % 3)));
         if (["relance_1", "relance_2", "repondu", "rdv_fixe", "gagne"].includes(p.etape)) await journal(c, pid, "message", jour(-5 + (i % 2)));
         if (["repondu", "rdv_fixe", "gagne"].includes(p.etape)) await journal(c, pid, "reponse", jour(-3 + (i % 2)));
-        if (p.etape !== "connecte") {
-          await journal(c, pid, "changement_etape", jour(-2), { details: { vers: p.etape } });
+        if (pipelineDe(p.etape) !== "aucun") {
+          await journal(c, pid, "changement_etape", jour(-2), { details: { vers: pipelineDe(p.etape) } });
         }
       }
     }

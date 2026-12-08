@@ -646,40 +646,59 @@ export interface EtapeEntonnoir {
 }
 
 /**
- * Entonnoir : étapes non terminales puis la première étape terminale (« Gagné »).
- * Chaque étape compte les prospects qui l'ont atteinte : étape actuelle, ou plus haute étape
- * franchie d'après le journal (un prospect « Perdu » après « À contacter » compte jusqu’à « À contacter »).
- * Les autres étapes terminales (Perdu, Pas intéressé) sont des sorties, comptées à part.
+ * Entonnoir sur les faits, puis le pipeline posé à la main :
+ * prospects, en relation (LinkedIn), contactés (premier message envoyé), ayant répondu (une réponse
+ * après le premier envoi), puis chaque étape du pipeline non terminale et la première terminale
+ * (« Gagné »). Une étape du pipeline compte les prospects qui l'ont atteinte : étape actuelle, ou
+ * plus haute étape franchie d'après le journal. Les autres terminales (Perdu, Pas intéressé) sont
+ * des sorties, comptées à part. L'étape « Aucun » (la première) n'est pas une marche de l'entonnoir.
  */
 export async function entonnoirDepuis(pool: Pool): Promise<{ etapes: EtapeEntonnoir[]; sorties: EtapeEntonnoir[] }> {
+  const faits = await pool.query(
+    `select count(*)::int as prospects,
+            count(*) filter (where statut_relation = 'en_relation')::int as relation,
+            count(*) filter (where premier_envoi_le is not null)::int as contactes,
+            count(*) filter (where premier_envoi_le is not null and derniere_reponse_le > premier_envoi_le)::int as repondu
+       from public.prospects
+      where not demo`,
+  );
   const r = await pool.query(
     `with etapes_ordonnees as (
        select code, libelle, ordre, terminale,
-              not terminale or ordre = (select min(ordre) from public.etapes where terminale) as dans_entonnoir
+              ordre > (select min(ordre) from public.etapes)
+                and (not terminale or ordre = (select min(ordre) from public.etapes where terminale)) as dans_entonnoir
          from public.etapes
      ),
      entonnoir as (select code, ordre from etapes_ordonnees where dans_entonnoir),
      atteint as (
        select p.id,
               greatest(
-                (select min(ordre) from entonnoir),
                 (select e.ordre from entonnoir e where e.code = p.etape),
                 (select max(e.ordre) from public.actions a join entonnoir e on e.code = a.details->>'vers'
                   where a.prospect_id = p.id and a.type = 'changement_etape')
               ) as ordre
          from public.prospects p
+        where not p.demo
      )
      select eo.code, eo.libelle, eo.dans_entonnoir,
             case when eo.dans_entonnoir
                  then (select count(*) from atteint where atteint.ordre >= eo.ordre)
-                 else (select count(*) from public.prospects p where p.etape = eo.code)
+                 else (select count(*) from public.prospects p where not p.demo and p.etape = eo.code)
             end::int as valeur
        from etapes_ordonnees eo
+      where eo.dans_entonnoir or eo.terminale
       order by eo.ordre`,
   );
+  const f = faits.rows[0];
   const ligne = (x: { code: string; libelle: string; valeur: number }) => ({ code: x.code, libelle: x.libelle, valeur: x.valeur });
   return {
-    etapes: r.rows.filter((x) => x.dans_entonnoir).map(ligne),
+    etapes: [
+      { code: "prospects", libelle: "Prospects", valeur: f.prospects },
+      { code: "relation", libelle: "En relation", valeur: f.relation },
+      { code: "contactes", libelle: "Contactés", valeur: f.contactes },
+      { code: "repondu", libelle: "Ont répondu", valeur: f.repondu },
+      ...r.rows.filter((x) => x.dans_entonnoir).map(ligne),
+    ],
     sorties: r.rows.filter((x) => !x.dans_entonnoir).map(ligne),
   };
 }

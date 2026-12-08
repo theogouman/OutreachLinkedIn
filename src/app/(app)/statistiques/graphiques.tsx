@@ -58,8 +58,8 @@ export function Graphiques({
       <section className="carte flex flex-col gap-5 p-6" aria-labelledby="titre-entonnoir">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="titre-entonnoir" className="title-2 text-encre">Entonnoir par étape</h2>
-            <p className="mt-0.5 body-6 text-encre-3">Prospects ayant atteint chaque étape, du premier contact au gain</p>
+            <h2 id="titre-entonnoir" className="title-2 text-encre">Entonnoir</h2>
+            <p className="mt-0.5 body-6 text-encre-3">De la mise en relation au gain</p>
           </div>
           {total > 0 && (
             <p className="caption-4 text-encre-2">

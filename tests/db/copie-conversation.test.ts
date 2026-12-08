@@ -11,7 +11,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Inbox : copier le profil et / ou la convers
     const p = await db.pool.query(
       `insert into public.prospects (linkedin_url, url_normalisee, public_identifier, prenom, nom, poste, entreprise, liste_origine, etape)
        values ('https://www.linkedin.com/in/camille-roux', 'linkedin.com/in/camille-roux', 'camille-roux', 'Camille', 'Roux',
-               'Head of Ops', 'Acme', 'Signal Notion', 'premier_message') returning id`,
+               'Head of Ops', 'Acme', 'Signal Notion', 'qualifie') returning id`,
     );
     await db.pool.query("insert into public.profils_linkedin (prospect_id, source, lu_le, titre, localisation) values ($1, 'apify', now(), 'Ops chez Acme', 'Lyon, France')", [
       p.rows[0].id,
@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Inbox : copier le profil et / ou la convers
     "Ops chez Acme",
     "Lyon, France",
     "https://www.linkedin.com/in/camille-roux/",
-    "Liste : Signal Notion · Étape : Premier message",
+    "Liste : Signal Notion · Pipeline : Qualifié",
   ].join("\n");
   const CONVERSATION = [
     "Conversation avec Camille Roux",

@@ -53,8 +53,8 @@ describe.skipIf(!TEST_DATABASE_URL)("données de démonstration", () => {
       "select public_identifier, statut_relation, etape from public.prospects where public_identifier in ('demo-camille-roux', 'demo-hugo-lefevre') order by 1",
     );
     expect(r.rows).toEqual([
-      { public_identifier: "demo-camille-roux", statut_relation: "en_relation", etape: "connecte" },
-      { public_identifier: "demo-hugo-lefevre", statut_relation: "en_relation", etape: "connecte" },
+      { public_identifier: "demo-camille-roux", statut_relation: "en_relation", etape: "aucun" },
+      { public_identifier: "demo-hugo-lefevre", statut_relation: "en_relation", etape: "aucun" },
     ]);
   });
 

@@ -16,7 +16,7 @@ describe.skipIf(!TEST_DATABASE_URL)("statuts de relation en base", () => {
     const r = await db.pool.query(
       `insert into public.prospects (linkedin_url, url_normalisee, provider_id, etape, statut_relation)
        values ($1, $2, $3, $4, $5) returning id`,
-      [`https://linkedin.com/in/${id}`, `linkedin.com/in/${id}`, extra.providerId ?? null, extra.etape ?? "a_contacter", extra.statut ?? "a_inviter"],
+      [`https://linkedin.com/in/${id}`, `linkedin.com/in/${id}`, extra.providerId ?? null, extra.etape ?? "aucun", extra.statut ?? "a_inviter"],
     );
     return r.rows[0].id as string;
   }
@@ -73,9 +73,9 @@ describe.skipIf(!TEST_DATABASE_URL)("statuts de relation en base", () => {
     expect(r.rows).toEqual([{ provider_id: "ACoX", date_lien: new Date("2025-01-01T00:00:00Z") }]);
   });
 
-  it("invitation acceptée : étape « Connecté » et événement au journal, hors quotas", async () => {
-    const p = await prospect("e", { statut: "en_attente", etape: "invitation_envoyee" });
-    const loin = await prospect("f", { statut: "en_attente", etape: "repondu" });
+  it("invitation acceptée : événement au journal, hors quotas ; le pipeline ne bouge pas", async () => {
+    const p = await prospect("e", { statut: "en_attente", etape: "aucun" });
+    const loin = await prospect("f", { statut: "en_attente", etape: "qualifie" });
     const client = await db.pool.connect();
     try {
       await enregistrerLiens(client, [
@@ -87,13 +87,11 @@ describe.skipIf(!TEST_DATABASE_URL)("statuts de relation en base", () => {
     } finally {
       client.release();
     }
-    expect(await statut(p)).toEqual({ statut_relation: "en_relation", etape: "connecte" });
-    // Un prospect déjà plus loin dans le pipeline ne recule pas.
-    expect((await statut(loin)).etape).toBe("repondu");
+    expect(await statut(p)).toEqual({ statut_relation: "en_relation", etape: "aucun" });
+    expect((await statut(loin)).etape).toBe("qualifie");
     const act = await db.pool.query("select type, sortante from public.actions where prospect_id = $1 order by type", [p]);
     expect(act.rows).toEqual([
       { type: "acceptation", sortante: false },
-      { type: "changement_etape", sortante: false },
     ]);
   });
 

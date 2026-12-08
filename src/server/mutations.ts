@@ -390,9 +390,8 @@ export async function modifierPropriete(pool: Pool, entree: unknown) {
 }
 
 /**
- * Étape changée à la main, notée au journal (`changement_etape`, cause « manuel », étape d'avant).
- * La synchronisation sur les faits (src/server/etapes.ts) ne recule jamais et ne touche plus une
- * étape terminale : « Gagné » posé à la main reste ; une étape non terminale peut encore avancer.
+ * Étape du pipeline changée à la main, notée au journal (`changement_etape`, cause « manuel »,
+ * étape d'avant). Le pipeline ne bouge jamais tout seul : relation et échange sont déduits à part.
  */
 async function changerEtape(pool: Pool, prospectId: string, etape: string) {
   const c = await pool.connect();

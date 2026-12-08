@@ -15,19 +15,33 @@ describe.skipIf(!TEST_DATABASE_URL)("Statistiques : entonnoir par étape et acti
       );
       ids[cle] = r.rows[0].id;
     };
-    await prospect("aaa", "a_contacter");
-    await prospect("bbb", "connecte");
-    await prospect("ccc", "repondu");
+    await prospect("aaa", "aucun");
+    await prospect("bbb", "aucun");
+    await prospect("ccc", "qualifie");
     await prospect("ddd", "gagne");
-    // Perdu après avoir été connecté : compte jusqu'à « Connecté », pas au-delà.
+    // Perdu après avoir été qualifié : compte jusqu'à « Qualifié », pas au-delà.
     await prospect("eee", "perdu");
     await db.pool.query(
       `insert into public.actions (prospect_id, type, sortante, resultat, details)
-       values ($1, 'changement_etape', false, 'succes', '{"vers":"connecte"}')`,
+       values ($1, 'changement_etape', false, 'succes', '{"vers":"qualifie"}')`,
       [ids.eee],
     );
-    // Pas intéressé sans historique : seulement la première étape.
+    // Pas intéressé sans historique : aucune marche du pipeline.
     await prospect("fff", "pas_interesse");
+    // Faits : bbb et ccc en relation, contactés (aaa aussi, par ses messages au journal) ; ccc a répondu après le premier envoi.
+    await db.pool.query("update public.prospects set statut_relation = 'en_relation' where id = any($1)", [[ids.bbb, ids.ccc]]);
+    for (const [cle, sens, quand] of [
+      ["bbb", "sortant", "2026-11-01T10:00:00Z"],
+      ["ccc", "sortant", "2026-11-01T10:00:00Z"],
+      ["ccc", "entrant", "2026-11-02T10:00:00Z"],
+    ] as const) {
+      const conv = await db.pool.query(
+        "insert into public.conversations (prospect_id, unipile_chat_id) values ($1, $2) on conflict do nothing returning id",
+        [ids[cle], `chat-${cle}`],
+      );
+      const cid = conv.rows[0]?.id ?? (await db.pool.query("select id from public.conversations where unipile_chat_id = $1", [`chat-${cle}`])).rows[0].id;
+      await db.pool.query("insert into public.messages (conversation_id, sens, texte, envoye_at) values ($1, $2, 'x', $3)", [cid, sens, quand]);
+    }
 
     const action = (type: string, quand: string, resultat = "succes") =>
       db.pool.query(
@@ -45,13 +59,11 @@ describe.skipIf(!TEST_DATABASE_URL)("Statistiques : entonnoir par étape et acti
   });
   afterAll(async () => db?.drop());
 
-  it("entonnoir : chaque étape compte les prospects qui l'ont atteinte, sorties à part", async () => {
+  it("entonnoir : faits puis pipeline atteint, sorties à part", async () => {
     const e = await entonnoirDepuis(db.pool);
     const parCode = Object.fromEntries(e.etapes.map((x) => [x.code, x.valeur]));
-    expect(e.etapes.map((x) => x.code)).toEqual([
-      "a_contacter", "invitation_envoyee", "connecte", "premier_message", "relance_1", "relance_2", "repondu", "rdv_fixe", "gagne",
-    ]);
-    expect(parCode).toMatchObject({ a_contacter: 6, invitation_envoyee: 4, connecte: 4, premier_message: 2, repondu: 2, rdv_fixe: 1, gagne: 1 });
+    expect(e.etapes.map((x) => x.code)).toEqual(["prospects", "relation", "contactes", "repondu", "qualifie", "rdv_fixe", "gagne"]);
+    expect(parCode).toEqual({ prospects: 6, relation: 2, contactes: 3, repondu: 1, qualifie: 3, rdv_fixe: 1, gagne: 1 });
     expect(e.sorties).toEqual([
       { code: "perdu", libelle: "Perdu", valeur: 1 },
       { code: "pas_interesse", libelle: "Pas intéressé", valeur: 1 },

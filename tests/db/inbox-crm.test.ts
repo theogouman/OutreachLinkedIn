@@ -100,7 +100,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Inbox : ne plus afficher, ajouter au CRM", 
       liste_origine: "Inbox",
       url_normalisee: "linkedin.com/in/sarah-ben-allel-b1946636",
       provider_id: "ACoAAAeK5MUB8z1MTM9Zp",
-      etape: "repondu",
+      etape: "aucun",
     });
     expect(p.photo_maj).not.toBeNull();
     expect((await db.pool.query("select count(*)::int as n from public.conversations where prospect_id = $1", [r.prospectId])).rows[0].n).toBe(2);
@@ -119,7 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Inbox : ne plus afficher, ajouter au CRM", 
     const a = await conversation("c1", "Sarah Ben Allel", "ACoAAAeK5MUB8z1MTM9Zp", "sarah-ben-allel-b1946636", "Chief People Officer at Qonto", false);
     const r = await ajouterAuCrm(db.pool, a);
     const p = (await db.pool.query("select statut_relation, etape from public.prospects where id = $1", [r.prospectId])).rows[0];
-    expect(p).toEqual({ statut_relation: "en_relation", etape: "connecte" });
+    expect(p).toEqual({ statut_relation: "en_relation", etape: "aucun" });
 
     const b = await conversation("c2", "Hugo Martin", "ACoAAHugoMartin00", "hugo-martin", null, false);
     const r2 = await ajouterAuCrm(db.pool, b);

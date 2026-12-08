@@ -150,7 +150,7 @@ export function ChoixEtape({
         value={valeur}
         disabled={enCours}
         title="Changer l'étape"
-        aria-label={`Étape de ${nom || "ce prospect"}`}
+        aria-label={`Pipeline de ${nom || "ce prospect"}`}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         onChange={(e) => {
@@ -159,7 +159,7 @@ export function ChoixEtape({
           setValeur(nouvelle);
           demarrer(async () => {
             const r = await actionModifierPropriete({ prospectId, cle: "etape", valeur: nouvelle });
-            retourner(r.ok ? { ok: true, message: "Étape modifiée." } : r);
+            retourner(r.ok ? { ok: true, message: "Pipeline modifié." } : r);
             if (!r.ok) setValeur(avant);
           });
         }}

@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)("webhook Unipile", () => {
   beforeAll(async () => {
     db = await createTestDb();
     const r = await db.pool.query(
-      "insert into public.prospects (linkedin_url, url_normalisee, statut_relation, etape) values ('https://linkedin.com/in/eva', 'linkedin.com/in/eva', 'en_attente', 'invitation_envoyee') returning id",
+      "insert into public.prospects (linkedin_url, url_normalisee, statut_relation, etape) values ('https://linkedin.com/in/eva', 'linkedin.com/in/eva', 'en_attente', 'aucun') returning id",
     );
     prospectId = r.rows[0].id;
   });
@@ -37,12 +37,12 @@ describe.skipIf(!TEST_DATABASE_URL)("webhook Unipile", () => {
     expect(n.rows[0].n).toBe(0);
   });
 
-  it("relation.new : invitation acceptée → « En relation », étape « Connecté »", async () => {
+  it("relation.new : invitation acceptée → « En relation », pipeline inchangé", async () => {
     const corps = relationNew("evt_1");
     expect(await traiterWebhookUnipile(db.pool, corps, signer(corps), OPTS)).toEqual({ status: 200, corps: { ok: true } });
     const p = await db.pool.query("select statut_relation, etape, provider_id from public.prospects where id = $1", [prospectId]);
     // L'identifiant LinkedIn est enregistré au passage (premier message possible sans lecture de profil).
-    expect(p.rows[0]).toEqual({ statut_relation: "en_relation", etape: "connecte", provider_id: "ACoEVA" });
+    expect(p.rows[0]).toEqual({ statut_relation: "en_relation", etape: "aucun", provider_id: "ACoEVA" });
   });
 
   it("un même événement reçu deux fois n'a qu'un effet", async () => {

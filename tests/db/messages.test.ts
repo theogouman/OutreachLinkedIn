@@ -89,9 +89,8 @@ describe.skipIf(!TEST_DATABASE_URL)("rédaction et envoi de messages par la file
     const c = await db.pool.query("select dernier_message_at from public.conversations where id = $1", [convDemo]);
     expect(new Date(c.rows[0].dernier_message_at).getTime()).toBe(JEUDI_10H.getTime());
     const a = await db.pool.query("select type, resultat from public.actions order by type");
-    // Message envoyé : l'étape du prospect avance (« Premier message »), notée au journal.
+    // Message envoyé : noté au journal ; le pipeline (manuel) ne bouge pas.
     expect(a.rows).toEqual([
-      { type: "changement_etape", resultat: "succes" },
       { type: "message", resultat: "succes" },
     ]);
   });

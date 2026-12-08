@@ -269,7 +269,7 @@ function CorpsFiche({
                         d: <DetailEchange echange={fiche.echange} dernierEnvoiLe={fiche.dernierEnvoiLe} envois={fiche.envoisSansReponse} />,
                       },
                       {
-                        t: "Étape",
+                        t: "Pipeline",
                         d: <ChoixEtape key={`${fiche.id}:${fiche.etape}`} prospectId={fiche.id} nom={nom} etape={fiche.etape} etapes={fiche.etapes} />,
                       },
                       {

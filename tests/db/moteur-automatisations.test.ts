@@ -35,7 +35,7 @@ describe.skipIf(!TEST_DATABASE_URL)("moteur des automatisations : relance des in
     const provider = `ACoDEMO${nom.slice(5)}`;
     const p = await db.pool.query(
       `insert into public.prospects (linkedin_url, url_normalisee, public_identifier, provider_id, statut_relation, etape, demo)
-       values ($1, $2, $3, $4, $5, 'invitation_envoyee', false) returning id`,
+       values ($1, $2, $3, $4, $5, 'aucun', false) returning id`,
       [`https://www.linkedin.com/in/${nom}`, `linkedin.com/in/${nom}`, nom, provider, o.statut ?? "en_attente"],
     );
     if ((o.statut ?? "en_attente") === "en_attente") {
@@ -121,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)("moteur des automatisations : relance des in
     await executerAutomatisations(db.pool, M, bas);
     expect(await tour(M)).toMatchObject({ resultat: "succes" }); // retrait
     const statut = async () => (await db.pool.query("select statut_relation, etape from public.prospects where id = $1", [p])).rows[0];
-    expect(await statut()).toEqual({ statut_relation: "a_inviter", etape: "invitation_envoyee" });
+    expect(await statut()).toEqual({ statut_relation: "a_inviter", etape: "aucun" });
 
     await executerAutomatisations(db.pool, plus(0.01), bas);
     expect((await suivis())[p]).toMatchObject({ etat: "attente_reinvitation", prochaine_decision_le: plus(21) });

@@ -29,12 +29,12 @@ export function BadgeEchange({ echange }: { echange: string }) {
   );
 }
 
-/* Étapes : neutres en amont, accent pendant l'échange, vert / gris en fin de parcours. */
+/* Pipeline : neutre (Aucun), accent pour Qualifié et RDV, vert / gris en fin de parcours. */
 function styleEtape(libelle: string) {
   const l = libelle.toLowerCase();
   if (l.includes("gagn")) return "bg-emerald-600 text-white ring-emerald-600";
   if (l.includes("perdu") || l.includes("pas intéress")) return "bg-stone-100 dark:bg-stone-800 text-encre-3 ring-stone-200 dark:ring-stone-700 line-through decoration-stone-300 dark:decoration-stone-600";
-  if (l.includes("rdv") || l.includes("répondu")) return "bg-accent-doux text-rouge ring-accent/30";
+  if (l.includes("rdv") || l.includes("qualifi")) return "bg-accent-doux text-rouge ring-accent/30";
   return "bg-carte text-encre-2 ring-trait-fort";
 }
 

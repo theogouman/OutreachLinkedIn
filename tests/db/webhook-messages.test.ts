@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)("webhooks Unipile : messages et alertes", ()
     pushes.length = 0;
   });
 
-  async function lea(etape = "premier_message", providerId: string | null = "ACoLEA") {
+  async function lea(etape = "aucun", providerId: string | null = "ACoLEA") {
     const r = await db.pool.query(
       `insert into public.prospects (linkedin_url, url_normalisee, provider_id, statut_relation, etape, prenom)
        values ('https://www.linkedin.com/in/lea', 'linkedin.com/in/lea', $1, 'en_relation', $2, 'Léa') returning id`,
@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)("webhooks Unipile : messages et alertes", ()
     return r.rows[0].id as string;
   }
 
-  it("message reçu d'un prospect : rejoint sa conversation d'archive, non lue, étape « Répondu »", async () => {
+  it("message reçu d'un prospect : rejoint sa conversation d'archive, non lue, échange « À répondre », pipeline inchangé", async () => {
     const id = await lea();
     const arch = await db.pool.query(
       "insert into public.conversations (linkedin_conversation_id, prospect_id, dernier_message_at) values ('2-arch', $1, '2026-11-02') returning id",
@@ -69,10 +69,10 @@ describe.skipIf(!TEST_DATABASE_URL)("webhooks Unipile : messages et alertes", ()
     expect(c.rows).toEqual([{ id: arch.rows[0].id, unipile_chat_id: "chat_lea", non_lu: true }]);
     const m = await db.pool.query("select sens, texte from public.messages");
     expect(m.rows).toEqual([{ sens: "entrant", texte: "Bonjour, avec plaisir" }]);
-    const p = await db.pool.query("select etape from public.prospects where id = $1", [id]);
-    expect(p.rows[0].etape).toBe("repondu");
+    const p = await db.pool.query("select etape, echange from public.prospects where id = $1", [id]);
+    expect(p.rows[0]).toEqual({ etape: "aucun", echange: "a_repondre" });
     const a = await db.pool.query("select type from public.actions order by type");
-    expect(a.rows.map((r) => r.type)).toEqual(["changement_etape", "reponse"]);
+    expect(a.rows.map((r) => r.type)).toEqual(["reponse"]);
   });
 
   it("le même message reçu deux fois (ou déjà envoyé depuis l'outil) n'est pas dupliqué", async () => {
@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)("webhooks Unipile : messages et alertes", ()
   });
 
   it("message envoyé depuis le téléphone dans un nouveau chat : interlocuteur lu chez Unipile", async () => {
-    const id = await lea("connecte");
+    const id = await lea();
     const vus: string[] = [];
     await recevoir(evenement("message.new", message({ chat_id: "chat_neuf", is_sender: true, sender_id: "ACoMOI" })), {
       lireInterlocuteur: async (chat: string) => (vus.push(chat), { id: "ACoLEA", nom: "Léa Martin" }),
@@ -92,12 +92,12 @@ describe.skipIf(!TEST_DATABASE_URL)("webhooks Unipile : messages et alertes", ()
     expect(vus).toEqual(["chat_neuf"]);
     const c = await db.pool.query("select prospect_id, non_lu from public.conversations where unipile_chat_id = 'chat_neuf'");
     expect(c.rows).toEqual([{ prospect_id: id, non_lu: false }]);
-    // Conversation engagée depuis le téléphone : « À contacter » → « Premier message ».
-    expect((await db.pool.query("select etape from public.prospects where id = $1", [id])).rows[0].etape).toBe("premier_message");
+    // Conversation engagée depuis le téléphone : le prospect est « Contacté », le pipeline ne bouge pas.
+    expect((await db.pool.query("select etape, echange from public.prospects where id = $1", [id])).rows[0]).toEqual({ etape: "aucun", echange: "contacte" });
   });
 
   it("interlocuteur inconnu : conversation hors CRM, rattachée (et fusionnée) dès que le prospect est identifié", async () => {
-    const id = await lea("premier_message", null);
+    const id = await lea("aucun", null);
     await db.pool.query(
       "insert into public.conversations (linkedin_conversation_id, prospect_id, dernier_message_at) values ('2-arch', $1, '2026-11-02')",
       [id],

@@ -16,11 +16,11 @@ describe.skipIf(!TEST_DATABASE_URL)("filtres des prospects : navigateur et serve
   beforeAll(async () => {
     db = await createTestDb();
     const lignes: [string, string, string, string, string, string | null, string | null][] = [
-      ["a1", "Camille", "Durand", "en_relation", "premier_message", "Salon", null],
-      ["a2", "Hugo", "Martin", "en_attente", "invitation_envoyee", "Salon", "2026-11-10"],
-      ["a3", "Léa", "Bernard", "en_relation", "repondu", "Webinaire", "2026-11-20"],
-      ["a4", "Hélène", "Petit", "a_inviter", "a_contacter", null, "2026-11-05"],
-      ["a5", "Paul", "Roux", "invitation_recue", "premier_message", "Webinaire", null],
+      ["a1", "Camille", "Durand", "en_relation", "qualifie", "Salon", null],
+      ["a2", "Hugo", "Martin", "en_attente", "aucun", "Salon", "2026-11-10"],
+      ["a3", "Léa", "Bernard", "en_relation", "rdv_fixe", "Webinaire", "2026-11-20"],
+      ["a4", "Hélène", "Petit", "a_inviter", "aucun", null, "2026-11-05"],
+      ["a5", "Paul", "Roux", "invitation_recue", "qualifie", "Webinaire", null],
     ];
     const ids: Record<string, string> = {};
     for (const [id, prenom, nom, statut, etape, liste, relance] of lignes) {
@@ -59,8 +59,8 @@ describe.skipIf(!TEST_DATABASE_URL)("filtres des prospects : navigateur et serve
     [],
     [{ champ: "statut", op: "est", valeurs: ["en_relation"] }],
     [{ champ: "statut", op: "nest_pas", valeurs: ["en_relation", "a_inviter"] }],
-    [{ champ: "etape", op: "est", valeurs: ["premier_message"] }],
-    [{ champ: "etape", op: "nest_pas", valeurs: ["premier_message", "repondu"] }],
+    [{ champ: "etape", op: "est", valeurs: ["qualifie"] }],
+    [{ champ: "etape", op: "nest_pas", valeurs: ["qualifie", "rdv_fixe"] }],
     [{ champ: "liste", op: "est", valeurs: ["Webinaire"] }],
     [{ champ: "liste", op: "nest_pas", valeurs: ["Webinaire"] }],
     [{ champ: "relance", au: "2026-11-10" }],

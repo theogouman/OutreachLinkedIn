@@ -25,7 +25,7 @@ describe.skipIf(!TEST_DATABASE_URL)("retrait d'invitation (action de la file)", 
     const nom = `p-${randomUUID().slice(0, 8)}`;
     const p = await db.pool.query(
       `insert into public.prospects (linkedin_url, url_normalisee, public_identifier, provider_id, statut_relation, etape)
-       values ($1, $2, $3, $4, 'en_attente', 'invitation_envoyee') returning id`,
+       values ($1, $2, $3, $4, 'en_attente', 'aucun') returning id`,
       [`https://www.linkedin.com/in/${nom}`, `linkedin.com/in/${nom}`, nom, `ACo${nom}`],
     );
     await db.pool.query(
@@ -68,7 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL)("retrait d'invitation (action de la file)", 
     expect(await tour(client)).toMatchObject({ statut: "execute", resultat: "succes" });
     expect(recus).toEqual(["demo-inv-42"]);
     expect(await etat(id)).toEqual({
-      prospect: { statut_relation: "a_inviter", etape: "invitation_envoyee" },
+      prospect: { statut_relation: "a_inviter", etape: "aucun" },
       liens: 0,
       journal: [{ resultat: "succes", sortante: true, details: {} }],
     });
@@ -129,6 +129,6 @@ describe.skipIf(!TEST_DATABASE_URL)("retrait d'invitation (action de la file)", 
     const client: ClientLinkedIn = { ...creerClientSimule(), retirerInvitation: async () => (appels++, { ok: true, donnees: { dejaDisparue: false } }) };
     expect(await tour(client)).toMatchObject({ statut: "rien_a_faire" });
     expect(appels).toBe(0);
-    expect((await etat(id)).prospect).toEqual({ statut_relation: "en_attente", etape: "invitation_envoyee" });
+    expect((await etat(id)).prospect).toEqual({ statut_relation: "en_attente", etape: "aucun" });
   });
 });

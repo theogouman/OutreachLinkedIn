@@ -9,7 +9,6 @@ import { enregistrerLiens, recalculerStatuts, traiterAcceptations, type LienLink
 import type { ClientLinkedIn, Liste, PersonneListee, ProfilLu } from "./types";
 import { telechargerPhoto as telechargerPhotoLinkedIn, type Photo } from "./photo";
 import { rattacherConversations } from "@/server/conversations";
-import { synchroniserEtapes } from "@/server/etapes";
 import { prospectDuMemeNom } from "@/server/completion-conversations";
 import { cleNom, cleNomSql, TRANSLATE_DE, TRANSLATE_VERS } from "@/lib/recherche";
 
@@ -493,24 +492,6 @@ async function finParcours(c: PoolClient, liste: Liste, debut: Date) {
   );
   const transitions = await recalculerStatuts(c, { urls, providerIds: ids });
   await traiterAcceptations(c, transitions);
-  const retour = transitions.filter((t) => t.avant === "en_attente" && t.apres === "a_inviter").map((t) => t.prospectId);
-  if (!retour.length) return;
-  const maj = await c.query(
-    // Prospect suivi par une automatisation (relance en cours) : l'étape reste « Invitation envoyée ».
-    `update public.prospects set etape = 'a_contacter', updated_at = now()
-      where id = any($1) and etape = 'invitation_envoyee'
-        and not exists (select 1 from public.suivis_automatisation s
-                         where s.prospect_id = prospects.id and s.etat not in ('mis_de_cote', 'termine'))
-      returning id`,
-    [retour],
-  );
-  for (const r of maj.rows) {
-    await c.query(
-      `insert into public.actions (prospect_id, type, sortante, resultat, details)
-       values ($1, 'changement_etape', false, 'succes', '{"vers": "a_contacter", "cause": "invitation_disparue"}')`,
-      [r.id],
-    );
-  }
 }
 
 /** Message parti : il rejoint le fil de la conversation, à l'heure de l'envoi. */
@@ -526,9 +507,6 @@ async function effetsMessage(c: PoolClient, tacheId: string, d: Extract<Donnees,
     "update public.conversations set dernier_message_at = greatest(coalesce(dernier_message_at, $2), $2) where id = $1",
     [d.conversationId, quand],
   );
-  // Conversation engagée par l'utilisateur : le prospect passe au moins à « Premier message ».
-  const p = await c.query("select prospect_id from public.conversations where id = $1 and prospect_id is not null", [d.conversationId]);
-  if (p.rowCount) await synchroniserEtapes(c, [p.rows[0].prospect_id], "message_envoye");
 }
 
 /**
@@ -643,17 +621,6 @@ async function effetsInvitation(c: PoolClient, tacheId: string, d: Extract<Donne
     quand,
   );
   await recalculerStatuts(c, { urls: [url], providerIds: [d.providerId] });
-  const maj = await c.query(
-    "update public.prospects set etape = 'invitation_envoyee', updated_at = $2 where id = $1 and etape = 'a_contacter' returning id",
-    [d.prospectId, quand],
-  );
-  if (maj.rowCount) {
-    await c.query(
-      `insert into public.actions (prospect_id, type, sortante, resultat, details, created_at)
-       values ($1, 'changement_etape', false, 'succes', $2, $3)`,
-      [d.prospectId, { vers: "invitation_envoyee", cause: "invitation" }, quand],
-    );
-  }
 }
 
 /**

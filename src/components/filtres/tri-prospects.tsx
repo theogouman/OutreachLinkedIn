@@ -25,7 +25,7 @@ import { CHAMPS_TRI, TRI_DEFAUT, type ChampTri, type Tri } from "@/lib/filtres/p
 const CHAMPS: Record<ChampTri, { libelle: string; sens: { asc: string; desc: string }; defaut: Tri["sens"] }> = {
   nom: { libelle: "Nom", sens: { asc: "A → Z", desc: "Z → A" }, defaut: "asc" },
   entreprise: { libelle: "Entreprise", sens: { asc: "A → Z", desc: "Z → A" }, defaut: "asc" },
-  etape: { libelle: "Étape", sens: { asc: "Début du pipeline d'abord", desc: "Fin du pipeline d'abord" }, defaut: "asc" },
+  etape: { libelle: "Pipeline", sens: { asc: "Début du pipeline d'abord", desc: "Fin du pipeline d'abord" }, defaut: "asc" },
   relance: { libelle: "Prochaine relance", sens: { asc: "Plus proches d'abord", desc: "Plus lointaines d'abord" }, defaut: "asc" },
   message: { libelle: "Dernier message", sens: { asc: "Plus anciens d'abord", desc: "Plus récents d'abord" }, defaut: "desc" },
   relation: { libelle: "Entrée en relation", sens: { asc: "Plus anciennes d'abord", desc: "Plus récentes d'abord" }, defaut: "desc" },

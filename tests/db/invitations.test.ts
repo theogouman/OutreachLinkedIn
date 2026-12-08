@@ -41,7 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
         o.prenom ?? "Camille",
         o.demo ?? true,
         o.statut ?? "a_inviter",
-        o.etape ?? "a_contacter",
+        o.etape ?? "aucun",
         o.provider === undefined ? null : o.provider,
       ],
     );
@@ -221,7 +221,7 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
     expect(await tour()).toMatchObject({ statut: "execute", resultat: "succes" }); // invitation
 
     const p = await db.pool.query("select statut_relation, etape, provider_id from public.prospects where id = $1", [id]);
-    expect(p.rows[0]).toMatchObject({ statut_relation: "en_attente", etape: "invitation_envoyee" });
+    expect(p.rows[0]).toMatchObject({ statut_relation: "en_attente", etape: "aucun" });
     const l = await db.pool.query("select type, source, provider_id from public.liens_linkedin where url_normalisee = $1", [
       `linkedin.com/in/${(await db.pool.query("select public_identifier from public.prospects where id = $1", [id])).rows[0].public_identifier}`,
     ]);
@@ -233,7 +233,6 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
     expect(a.rows).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: "invitation", sortante: true, avec_note: true, resultat: "succes" }),
-        expect.objectContaining({ type: "changement_etape", details: { vers: "invitation_envoyee", cause: "invitation" } }),
       ]),
     );
   });
@@ -279,16 +278,14 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
   }
 
   it("acceptation : étape « À contacter » (code connecte) et une notification vers la fiche, une seule fois", async () => {
-    const id = await prospect({ statut: "en_attente", etape: "invitation_envoyee", prenom: "Inès" });
+    const id = await prospect({ statut: "en_attente", etape: "aucun", prenom: "Inès" });
     await accepter(id);
     const p = await db.pool.query("select statut_relation, etape from public.prospects where id = $1", [id]);
-    expect(p.rows[0]).toEqual({ statut_relation: "en_relation", etape: "connecte" });
+    expect(p.rows[0]).toEqual({ statut_relation: "en_relation", etape: "aucun" });
     const n = await db.pool.query("select type, titre, lien, push_a_envoyer from public.notifications");
     expect(n.rows).toEqual([
       { type: "invitation_acceptee", titre: "Inès Durand a accepté ton invitation", lien: `/?prospect=${id}&onglet=conversation`, push_a_envoyer: true },
     ]);
-    const e = await db.pool.query("select libelle from public.etapes where code in ('a_contacter', 'connecte') order by ordre");
-    expect(e.rows.map((x) => x.libelle)).toEqual(["À inviter", "À contacter"]);
 
     // Relation perdue puis retrouvée : pas de seconde notification.
     await db.pool.query("delete from public.liens_linkedin");
@@ -301,7 +298,7 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
   it("webhook relation.new : invitation envoyée hors de l'outil (statut « à inviter ») → notifiée aussi", async () => {
     const SECRET = randomBytes(24).toString("hex");
     const T = 1_793_980_800;
-    const id = await prospect({ id: "max-reel", demo: false, statut: "a_inviter", etape: "a_contacter", prenom: "Max" });
+    const id = await prospect({ id: "max-reel", demo: false, statut: "a_inviter", etape: "aucun", prenom: "Max" });
     const corps = JSON.stringify({
       id: `evt_${randomUUID()}`,
       type: "relation.new",
@@ -315,14 +312,14 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
     const n = await db.pool.query("select titre from public.notifications");
     expect(n.rows).toEqual([{ titre: "Max Durand a accepté ton invitation" }]);
     const p = await db.pool.query("select statut_relation, etape from public.prospects where id = $1", [id]);
-    expect(p.rows[0]).toEqual({ statut_relation: "en_relation", etape: "connecte" });
+    expect(p.rows[0]).toEqual({ statut_relation: "en_relation", etape: "aucun" });
   });
 
   it("une relation découverte par une liste (sans invitation connue) n'est pas notifiée", async () => {
-    const id = await prospect({ statut: "a_inviter", etape: "a_contacter" });
+    const id = await prospect({ statut: "a_inviter", etape: "aucun" });
     await accepter(id);
     expect((await db.pool.query("select count(*)::int as n from public.notifications")).rows[0].n).toBe(0);
-    expect((await db.pool.query("select etape from public.prospects where id = $1", [id])).rows[0].etape).toBe("connecte");
+    expect((await db.pool.query("select etape from public.prospects where id = $1", [id])).rows[0].etape).toBe("aucun");
   });
 
   it("Push différé : une notification seule telle quelle, plusieurs regroupées, jamais deux fois", async () => {
@@ -333,13 +330,13 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
     const envoyer = async (_a: unknown, charge: string) => {
       envoyes.push(JSON.parse(charge));
     };
-    const a = await prospect({ statut: "en_attente", etape: "invitation_envoyee", prenom: "Ana" });
+    const a = await prospect({ statut: "en_attente", etape: "aucun", prenom: "Ana" });
     await accepter(a);
     await pousserNotificationsEnAttente(db.pool, envoyer);
     expect(envoyes).toEqual([expect.objectContaining({ titre: "Ana Durand a accepté ton invitation", lien: `/?prospect=${a}&onglet=conversation` })]);
 
-    const b = await prospect({ statut: "en_attente", etape: "invitation_envoyee", prenom: "Bob" });
-    const c = await prospect({ statut: "en_attente", etape: "invitation_envoyee", prenom: "Céline" });
+    const b = await prospect({ statut: "en_attente", etape: "aucun", prenom: "Bob" });
+    const c = await prospect({ statut: "en_attente", etape: "aucun", prenom: "Céline" });
     await accepter(b);
     await accepter(c);
     await pousserNotificationsEnAttente(db.pool, envoyer);
@@ -351,7 +348,7 @@ describe.skipIf(!TEST_DATABASE_URL)("invitations depuis la fiche prospect", () =
   it("webhook relation.new : notification créée et poussée après validation", async () => {
     const SECRET = randomBytes(24).toString("hex");
     const T = 1_793_980_800;
-    const id = await prospect({ id: "eva-reel", demo: false, statut: "en_attente", etape: "invitation_envoyee", prenom: "Eva" });
+    const id = await prospect({ id: "eva-reel", demo: false, statut: "en_attente", etape: "aucun", prenom: "Eva" });
     await db.pool.query(
       "insert into public.abonnements_push (endpoint, p256dh, auth) values ('https://push.example.com/b', 'cle', 'auth')",
     );

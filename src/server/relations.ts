@@ -1,7 +1,6 @@
 import type { PoolClient } from "pg";
 import type { TypeLien } from "@/lib/statut-relation";
 import { creerNotification } from "@/server/notifications";
-import { synchroniserEtapes } from "@/server/etapes";
 
 export interface LienLinkedIn {
   type: TypeLien;
@@ -130,22 +129,6 @@ export async function traiterAcceptations(
        values ($1, 'acceptation', false, 'succes', $2)`,
       [t.prospectId, maintenant],
     );
-    const maj = await c.query(
-      `update public.prospects set etape = 'connecte', updated_at = $2
-        where id = $1 and etape in ('a_contacter', 'invitation_envoyee')
-        returning id`,
-      [t.prospectId, maintenant],
-    );
-    if (maj.rowCount) {
-      await c.query(
-        `insert into public.actions (prospect_id, type, sortante, resultat, details, created_at)
-         values ($1, 'changement_etape', false, 'succes', $2, $3)`,
-        [t.prospectId, { vers: "connecte", cause: "acceptation" }, maintenant],
-      );
-    }
   }
-  // Autres changements de statut (relation ou invitation découverte par une liste, un profil) :
-  // l'étape suit (« À contacter », « Invitation envoyée »), jamais de recul.
-  await synchroniserEtapes(c, transitions.map((t) => t.prospectId), "relation");
   return acceptes.length;
 }

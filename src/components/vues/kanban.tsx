@@ -190,7 +190,7 @@ export function KanbanProspects({
                   </Badge>
                 </CardHeader>
                 <CardContent className="flex-1">
-                  <KanbanColumnContent value={e.code} className="flex min-h-24 flex-col gap-2 p-0.5" aria-label={`Étape ${e.libelle}`}>
+                  <KanbanColumnContent value={e.code} className="flex min-h-24 flex-col gap-2 p-0.5" aria-label={`Pipeline : ${e.libelle}`}>
                     {cartes.map((p) => (
                       <CarteProspect key={p.id} p={p} proprietes={affichees} ctx={ctx} ouvrir={ouvrirSiClic} />
                     ))}

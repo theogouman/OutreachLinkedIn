@@ -79,7 +79,7 @@ export function FiltresProspects({
       },
       {
         id: "etape",
-        label: "Étape",
+        label: "Pipeline",
         icon: icone(IconeFiltreEtape),
         type: "select",
         operators: CHOIX,

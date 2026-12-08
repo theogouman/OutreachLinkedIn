@@ -41,7 +41,7 @@ async function profil(pool: Pool, fil: NonNullable<Awaited<ReturnType<typeof fil
   const nom = [fiche.prenom, fiche.nom].filter(Boolean).join(" ") || fil.nom;
   const poste = [fiche.poste, fiche.entreprise].filter(Boolean).join(" · ");
   const etape = refs.etapes.find((e) => e.code === fiche.etape)?.libelle ?? fiche.etape;
-  const contexte = [fiche.listeOrigine ? `Liste : ${fiche.listeOrigine}` : null, `Étape : ${etape}`].filter(Boolean).join(" · ");
+  const contexte = [fiche.listeOrigine ? `Liste : ${fiche.listeOrigine}` : null, `Pipeline : ${etape}`].filter(Boolean).join(" · ");
   return [
     nom,
     poste || null,

@@ -24,7 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)("exécution des lectures LinkedIn (client si
   async function prospectAvecLecture(id: string) {
     const p = await db.pool.query(
       "insert into public.prospects (linkedin_url, url_normalisee, public_identifier, statut_relation, etape) values ($1, $2, $3, $4, $5) returning id",
-      [`https://www.linkedin.com/in/${id}`, `linkedin.com/in/${id}`, id, "a_inviter", "a_contacter"],
+      [`https://www.linkedin.com/in/${id}`, `linkedin.com/in/${id}`, id, "a_inviter", "aucun"],
     );
     await db.pool.query(
       `insert into public.taches (type_action, prospect_id, payload, cle_idempotence, executer_apres)
@@ -104,7 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL)("exécution des lectures LinkedIn (client si
 
   it("la lecture d'une liste met à jour les statuts et détecte les acceptations", async () => {
     const p = await db.pool.query(
-      "insert into public.prospects (linkedin_url, url_normalisee, provider_id, statut_relation, etape) values ('https://linkedin.com/in/dan', 'linkedin.com/in/dan', 'ACoDAN', 'en_attente', 'invitation_envoyee') returning id",
+      "insert into public.prospects (linkedin_url, url_normalisee, provider_id, statut_relation, etape) values ('https://linkedin.com/in/dan', 'linkedin.com/in/dan', 'ACoDAN', 'en_attente', 'aucun') returning id",
     );
     await db.pool.query(
       "insert into public.taches (type_action, payload, cle_idempotence, executer_apres) values ('lecture_liste', $1, 'sync-1', '2026-11-01')",
@@ -113,7 +113,7 @@ describe.skipIf(!TEST_DATABASE_URL)("exécution des lectures LinkedIn (client si
     const client = creerClientSimule({ relations: [{ providerId: "ACoDAN", publicIdentifier: null, date: new Date("2026-11-04T10:00:00Z") }] });
     await tour(client);
     const r = await db.pool.query("select statut_relation, etape from public.prospects where id = $1", [p.rows[0].id]);
-    expect(r.rows[0]).toEqual({ statut_relation: "en_relation", etape: "connecte" });
+    expect(r.rows[0]).toEqual({ statut_relation: "en_relation", etape: "aucun" });
     const run = await db.pool.query("select type, nb_elements, statut from public.sync_runs");
     expect(run.rows).toEqual([{ type: "relations", nb_elements: 1, statut: "succes" }]);
   });

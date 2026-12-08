@@ -52,7 +52,7 @@ describe.skipIf(!TEST_DATABASE_URL)("lecture complète des listes : identifiant 
     });
   const prospect = async (id: string, statut = "en_relation") => {
     const p = await db.pool.query(
-      "insert into public.prospects (linkedin_url, url_normalisee, public_identifier, statut_relation, etape) values ($1, $2, $3, $4, 'a_contacter') returning id",
+      "insert into public.prospects (linkedin_url, url_normalisee, public_identifier, statut_relation, etape) values ($1, $2, $3, $4, 'aucun') returning id",
       [`https://www.linkedin.com/in/${id}`, `linkedin.com/in/${id}`, id, statut],
     );
     await db.pool.query(
@@ -109,10 +109,10 @@ describe.skipIf(!TEST_DATABASE_URL)("lecture complète des listes : identifiant 
     const partie = await prospect("partie", "en_attente");
     const inconnu = await prospect("inconnu-sans-id", "en_attente");
     const acceptee = await prospect("acceptee", "en_attente");
-    await db.pool.query("update public.prospects set provider_id = 'ACo' || public_identifier, etape = 'invitation_envoyee' where id = any($1)", [
+    await db.pool.query("update public.prospects set provider_id = 'ACo' || public_identifier, etape = 'aucun' where id = any($1)", [
       [vue, partie, acceptee],
     ]);
-    await db.pool.query("update public.prospects set etape = 'invitation_envoyee' where id = $1", [inconnu]);
+    await db.pool.query("update public.prospects set etape = 'aucun' where id = $1", [inconnu]);
     for (const id of ["vue", "partie", "inconnu-sans-id", "acceptee"]) {
       await db.pool.query(
         "insert into public.liens_linkedin (type, url_normalisee, source, vu_le) values ('invitation_envoyee', $1, 'csv', '2026-10-01')",
@@ -126,15 +126,15 @@ describe.skipIf(!TEST_DATABASE_URL)("lecture complète des listes : identifiant 
 
     const r = await db.pool.query("select id, statut_relation, etape from public.prospects where id = any($1)", [[vue, partie, inconnu, acceptee]]);
     const par = Object.fromEntries(r.rows.map((x) => [x.id, x]));
-    expect(par[vue]).toMatchObject({ statut_relation: "en_attente", etape: "invitation_envoyee" });
-    expect(par[partie]).toMatchObject({ statut_relation: "a_inviter", etape: "a_contacter" });
+    expect(par[vue]).toMatchObject({ statut_relation: "en_attente", etape: "aucun" });
+    expect(par[partie]).toMatchObject({ statut_relation: "a_inviter", etape: "aucun" });
     expect(par[inconnu]).toMatchObject({ statut_relation: "en_attente" }); // non identifié : on ne conclut rien
     expect(par[acceptee]).toMatchObject({ statut_relation: "en_relation" });
     const journal = await db.pool.query(
       "select details from public.actions where prospect_id = $1 and type = 'changement_etape'",
       [partie],
     );
-    expect(journal.rows.map((x) => x.details)).toEqual([{ vers: "a_contacter", cause: "invitation_disparue" }]);
+    expect(journal.rows).toEqual([]); // le pipeline ne bouge qu'à la main
   });
 
   it("invitations envoyées : l'identifiant de chaque invitation est gardé sur le lien, et remplacé par la liste suivante", async () => {
@@ -164,7 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)("lecture complète des listes : identifiant 
       const sortie: Record<string, string> = {};
       for (const id of ids) {
         sortie[id] = await prospect(id, "en_attente");
-        await db.pool.query("update public.prospects set provider_id = $2, etape = 'invitation_envoyee' where id = $1", [sortie[id], `ACo${id}`]);
+        await db.pool.query("update public.prospects set provider_id = $2, etape = 'aucun' where id = $1", [sortie[id], `ACo${id}`]);
         await db.pool.query(
           "insert into public.liens_linkedin (type, url_normalisee, provider_id, source, vu_le) values ('invitation_envoyee', $1, $2, 'sync', '2026-10-01')",
           [`linkedin.com/in/${id}`, `ACo${id}`],
@@ -191,26 +191,26 @@ describe.skipIf(!TEST_DATABASE_URL)("lecture complète des listes : identifiant 
     it("liste entière (page non pleine, sans suite) : une invitation disparue est constatée le jour même", async () => {
       const ids = await enAttente(["reste", "partie"]);
       await lireDuJour(["reste"]);
-      expect(await statuts(ids)).toEqual({ reste: "en_attente/invitation_envoyee", partie: "a_inviter/a_contacter" });
+      expect(await statuts(ids)).toEqual({ reste: "en_attente/aucun", partie: "a_inviter/aucun" });
     });
 
     it("liste avec une suite (curseur) : rien n'est conclu", async () => {
       const ids = await enAttente(["reste", "partie"]);
       await lireDuJour(["reste"], "page-2");
-      expect(await statuts(ids)).toEqual({ reste: "en_attente/invitation_envoyee", partie: "en_attente/invitation_envoyee" });
+      expect(await statuts(ids)).toEqual({ reste: "en_attente/aucun", partie: "en_attente/aucun" });
     });
 
     it("liste vide : rien n'est conclu (réponse douteuse)", async () => {
       const ids = await enAttente(["a", "b"]);
       await lireDuJour([]);
-      expect(await statuts(ids)).toEqual({ a: "en_attente/invitation_envoyee", b: "en_attente/invitation_envoyee" });
+      expect(await statuts(ids)).toEqual({ a: "en_attente/aucun", b: "en_attente/aucun" });
     });
 
     it("disparition massive (plus de 10 et plus de la moitié des invitations en attente) : rien n'est conclu", async () => {
       const noms = Array.from({ length: 12 }, (_, i) => `p${i}`);
       const ids = await enAttente(noms);
       await lireDuJour(["p0"]);
-      expect(Object.values(await statuts(ids)).every((x) => x === "en_attente/invitation_envoyee")).toBe(true);
+      expect(Object.values(await statuts(ids)).every((x) => x === "en_attente/aucun")).toBe(true);
     });
 
     it("prospect suivi par une automatisation : statut recalculé, étape conservée (la relance est en cours)", async () => {
@@ -221,7 +221,7 @@ describe.skipIf(!TEST_DATABASE_URL)("lecture complète des listes : identifiant 
         [ids.suivi],
       );
       await lireDuJour(["reste"]);
-      expect((await statuts(ids)).suivi).toBe("a_inviter/invitation_envoyee");
+      expect((await statuts(ids)).suivi).toBe("a_inviter/aucun");
     });
   });
 
