@@ -67,6 +67,23 @@ describe.skipIf(!TEST_DATABASE_URL)("synchronisation complète de la messagerie"
     expect(appels).toEqual([]);
   });
 
+  it("historiques : conversations des prospects du CRM d'abord, même plus anciennes (Unipile n'en sert que quelques dizaines par jour)", async () => {
+    await prospect("lea-martin");
+    const appels: string[] = [];
+    await synchroniserMessagerie(
+      db.pool,
+      deps(
+        [
+          conv("c-inconnu", { providerId: "ACoX", nom: "Inconnu" }, { dernierMessageA: new Date("2026-11-20T09:00:00Z") }),
+          conv("c-lea", { providerId: "ACoL", publicIdentifier: "lea-martin" }, { dernierMessageA: new Date("2025-01-10T09:00:00Z") }),
+        ],
+        {},
+        appels,
+      ),
+    );
+    expect(appels.filter((a) => a.startsWith("messages:"))).toEqual(["messages:c-lea", "messages:c-inconnu"]);
+  });
+
   it("rattache chaque conversation au prospect (URL ou identifiant), identifie le prospect, garde l'identité d'un inconnu", async () => {
     const lea = await prospect("lea-martin");
     const tom = await prospect("tom-d", { provider_id: "ACoT" });

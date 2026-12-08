@@ -96,12 +96,13 @@ export async function synchroniserMessagerie(pool: Pool, deps: DependancesSynchr
     if (Date.now() >= fin) return { conversations, historiques };
   }
 
-  // 2. Historiques, une conversation à la fois.
+  // 2. Historiques, une conversation à la fois. Unipile n'en sert qu'une cinquantaine par jour :
+  // celles des prospects du CRM d'abord (elles disent si on leur a déjà écrit), puis les plus récentes.
   while (Date.now() < fin) {
     const suivante = await pool.query(
       `select id, unipile_chat_id from public.conversations
         where unipile_chat_id is not null and messages_synchro_le is null and not demo
-        order by dernier_message_at desc nulls last limit 1`,
+        order by (prospect_id is not null) desc, dernier_message_at desc nulls last limit 1`,
     );
     const conv = suivante.rows[0] as { id: string; unipile_chat_id: string } | undefined;
     if (!conv) break;
